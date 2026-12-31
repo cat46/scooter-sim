@@ -166,7 +166,7 @@ ul.ck{list-style:none;padding:0;margin:4px 0 10px}ul.ck li{margin:2px 0}ul.ck li
     <div class="keys">
       <div><b>鍵盤</b><br><kbd>↑</kbd>/<kbd>W</kbd> 油門　<kbd>↓</kbd>/<kbd>S</kbd>/<kbd>空白</kbd> 煞車<br><kbd>←</kbd><kbd>→</kbd>/<kbd>A</kbd><kbd>D</kbd> 轉向<br><kbd>Q</kbd>/<kbd>E</kbd> 回頭看左／右（確認死角）<br><kbd>Z</kbd>／<kbd>C</kbd> 左／右方向燈（再按一次關閉）<br><kbd>H</kbd> 或點畫面＝察覺到危險<br><kbd>Enter</kbd> 開始　<kbd>P</kbd> 暫停　<kbd>R</kbd> 重來　<kbd>N</kbd> 下一個　<kbd>M</kbd> 音效</div>
       <div><b>遊戲搖桿／賽車方向盤</b><br>左類比左右或方向盤＝轉向<br>右扳機 RT＝油門，左扳機 LT＝煞車<br>A 鈕＝開始，X 鈕＝察覺危險，LB／RB＝回頭看<br>十字鍵 ←／→＝左／右方向燈</div>
-      <div><b>Meta Quest VR（情境 1）</b><br>坐著玩。右扳機＝油門，左扳機或握把鍵＝煞車<br>左搖桿＝轉向（或開啟雙手龍頭模式）<br>X／Y＝左／右方向燈，A＝察覺危險<br>B＝重新校正正前方，按下右搖桿＝暫停<br>用手把光束指著面板按鈕，再扣扳機<br>沒拿手把（手勢追蹤）：雙手轉龍頭，右手捏合＝油門，左手捏合＝煞車，手指碰儀表兩側＝方向燈，指著按鈕捏一下＝點選</div>
+      <div><b>Meta Quest VR（所有情境）</b><br>坐著玩。右扳機＝油門，左扳機或握把鍵＝煞車<br>左搖桿＝轉向（或開啟雙手龍頭模式）<br>X／Y＝左／右方向燈，A＝察覺危險<br>B＝重新校正正前方，按下右搖桿＝暫停<br>用手把光束指著面板按鈕，再扣扳機<br>沒拿手把（手勢追蹤）：雙手轉龍頭，右手捏合＝油門，左手捏合＝煞車，手指碰儀表兩側＝方向燈，指著按鈕捏一下＝點選</div>
       <div><b>Arduino 自製機車龍頭</b><br>以 USB 搖桿（HID）模式送出：<br>X 軸＝龍頭轉向，Y 軸往上＝油門、往下＝煞車。方向燈開關接到第 15、16 號按鈕（瀏覽器編號 14、15），就會對應左、右方向燈。接上後按任一鍵，瀏覽器就會偵測到。</div>
     </div>
   </section>
@@ -742,7 +742,7 @@ function card(){const d=S.d;let h='<div>';
   if(S.state==='ready')h+='<button class="btn p" id="bGo">開始騎乘</button>';
   else if(S.state==='end')h+='<button class="btn p" id="bGo">再試一次</button><button class="btn" id="bNx">下一個情境</button>';
   else h+=(S.state==='pause'?'<button class="btn p" id="bPa">繼續</button>':'<button class="btn" id="bPa">暫停</button>')+'<button class="btn" id="bRe">重來</button>';
-  if(XR.ok&&SC===0&&(S.state==='ready'||S.state==='end'))h+='<button class="btn" id="bVR">進入 VR</button>';
+  if(XR.ok&&(S.state==='ready'||S.state==='end'))h+='<button class="btn" id="bVR">進入 VR</button>';
   h+=`<button class="btn" id="bFs">全螢幕</button><button class="btn" id="bMu" aria-pressed="${!MUTE}">音效：${MUTE?'關':'開'}</button></div>`;
   $('cardIn').innerHTML=h;$('cardIn').className='in'+(S.state==='end'?' end':'');
   const on=(i,f)=>{const b=$(i);if(b)b.onclick=f};
@@ -767,7 +767,7 @@ $('rnd').onclick=()=>{const ids=SCN.map((d,i)=>i).filter(i=>SCN[i].done&&i!==SC)
   toast(SCN[SC].name+'・'+ENV[ENVK].name,'info');stage.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})};
 stars();new ResizeObserver(layout).observe(stage);document.addEventListener('fullscreenchange',layout);
 
-/* ---------- WebXR：Meta Quest VR（目前只開放情境 1） ---------- */
+/* ---------- WebXR：Meta Quest VR（所有情境） ---------- */
 const XR={ok:false,on:false,two:false,tun:true,fps:false,th:0,fo:0,tn:0,ls:'',et:0,rc:0,hv:-1,prev:{},fc:0,ft:0,fpsv:0,ha:0};
 try{XR.two=localStorage.getItem('trisim-vr2')==='1';XR.tun=localStorage.getItem('trisim-vrtun')!=='0'}catch(_){}
 R.xr.enabled=true;R.xr.setReferenceSpaceType('local');R.xr.setFramebufferScaleFactor(.9);
@@ -785,7 +785,7 @@ const bar=new THREE.Group();bar.position.set(0,1.0,-.62);vrB.add(bar);
 function panel(w,h,pw,ph){const c=document.createElement('canvas');c.width=pw;c.height=ph;const t=new THREE.CanvasTexture(c);t.anisotropy=4;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,fog:false}));m.renderOrder=10;m.visible=false;
   return{m,c,x:c.getContext('2d'),t,pw,ph,btn:[],key:''}}
-const PM=panel(1.2,.83,1040,720);PM.m.position.set(0,1.53,-1.5);rig.add(PM.m);
+const PM=panel(1.2,.923,1040,800);PM.m.position.set(0,1.58,-1.5);rig.add(PM.m);
 const PH=panel(.5,.2,500,200);PH.m.position.set(0,1.25,-.9);PH.m.rotation.x=-.3;rig.add(PH.m);
 const PG=panel(.8,.24,800,240);PG.m.position.set(0,1.58,-2.2);rig.add(PG.m);
 // comfort: fade-to-black shell around the head, tunnel vignette
@@ -813,7 +813,7 @@ function recenter(){const p=xcam.position;_e.setFromQuaternion(xcam.quaternion,'
 function xrSave(){try{localStorage.setItem('trisim-vr2',XR.two?'1':'0');localStorage.setItem('trisim-vrtun',XR.tun?'1':'0')}catch(_){}
   const a=$('vr2'),b=$('vrtun');if(a)a.checked=XR.two;if(b)b.checked=XR.tun}
 async function xrEnter(){audioInit();if(!navigator.xr){toast('這個瀏覽器不支援 VR','bad');return}
-  if(SC!==0||S.state!=='ready')load(0);if(ENVK==='night'||ENVK==='rain'){ENVK='day';applyEnv();toast('VR 版目前只開放晴天與黃昏','info')}
+  if(S.state!=='ready')load(SC);if(ENVK==='night'||ENVK==='rain'){ENVK='day';applyEnv();toast('VR 版目前只開放晴天與黃昏','info')}
   let ss;try{ss=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']})}catch(e){toast(e&&e.name==='SecurityError'?'這個頁面不允許進入 VR，請改用獨立網頁版':'無法進入 VR：'+(e&&e.message||'裝置不支援'),'bad');return}
   try{await R.xr.setSession(ss)}catch(e){toast('無法進入 VR','bad');try{ss.end()}catch(_){}return}
   XR.on=true;XR.rc=1;XR.fo=0;XR.th=0;XR.ls='';PM.key=PH.key=PG.key='';
@@ -859,8 +859,8 @@ function drawMain(){const P_=PM,x=P_.x,W=P_.pw,Hh=P_.ph,d=S.d,st=S.state;
     x.font='27px '+FF;wrapT(x,'目標：'+d.goal,960).slice(0,2).forEach(l=>{txt(x,l,40,y+6,27,'#9fe3b5');y+=40});
     y+=24;x.fillStyle='rgba(255,255,255,.06)';rr(x,30,y-34,980,XR.bare?194:150,14);x.fill();
     ['右扳機＝油門　左扳機或握把鍵＝煞車　'+(XR.two?'雙手轉動龍頭＝轉向':'左搖桿＝轉向'),'X＝左方向燈　Y＝右方向燈（再按一次關閉）　A＝察覺危險','B＝重新校正正前方　按下右搖桿＝暫停　按下左搖桿＝幀數',XR.bare?'徒手：雙手轉龍頭，右手捏＝油門，左手捏＝煞車，碰儀表兩側＝方向燈':''].forEach(l=>{txt(x,l,48,y,24,'#aab2bd');y+=44});
-    txt(x,'最佳紀錄 '+'★'.repeat(BEST[d.id]||0)+'☆'.repeat(3-(BEST[d.id]||0)),40,y+18,26,'#f5c518');
-    if(SH.code)txt(x,'同步觀看代碼 '+showC(SH.code)+'（'+SH.v.size+' 人）',560,y+18,26,'#9fe3b5');
+    if(d.done){x.textAlign='right';txt(x,'最佳 '+'★'.repeat(BEST[d.id]||0)+'☆'.repeat(3-(BEST[d.id]||0)),1000,64,26,'#f5c518');x.textAlign='left'}
+    if(SH.code)txt(x,'同步觀看代碼 '+showC(SH.code)+'（'+SH.v.size+' 人）',40,y+10,26,'#9fe3b5');
     btns.push(['開始騎乘','go',1],['雙手龍頭：'+(XR.two?'開':'關'),'two'],['隧道視野：'+(XR.tun?'開':'關'),'tun'],['離開 VR','exit'])}
   else if(st==='pause'){txt(x,'已暫停',40,130,60,'#fff','bold');txt(x,'休息一下，準備好再繼續。覺得頭暈就先離開 VR。',40,200,28,'#d6dae0');
     btns.push(['繼續','resume',1],['重來','restart'],['離開 VR','exit'])}
@@ -873,10 +873,13 @@ function drawMain(){const P_=PM,x=P_.x,W=P_.pw,Hh=P_.ph,d=S.d,st=S.state;
     ev.slice(-4).forEach(e=>{txt(x,e.t.toFixed(1)+' 秒　'+e.msg,40,y,23,e.grade==='ok'?'#9fe3b5':'#ff8a7d');y+=34});
     if(S.pc)txt(x,'危險察覺 '+(S.pc.pts==null?'—':S.pc.pts+' / 5 分')+(S.pc.t!=null?'（'+S.pc.t.toFixed(2)+' 秒）':''),40,y+8,25,'#f5c518');
     txt(x,'反應 '+L.rt+'　最近距離 '+L.md+'　最高時速 '+L.vm,40,y+50,25,'#d6dae0');
-    btns.push(['再試一次','go',1],['雙手龍頭：'+(XR.two?'開':'關'),'two'],['離開 VR','exit'])}
-  const bw=st==='ready'?[230,250,240,180]:[260,260,200],gap=20;let bx=40;P_.btn=[];
-  btns.forEach((b,i)=>{const w=bw[i],by=Hh-118,hv=XR.hv===i;x.fillStyle=b[2]?(hv?'#ffe066':'#f5c518'):(hv?'#4a5058':'#2e3339');rr(x,bx,by,w,80,16);x.fill();
-    x.font='bold 30px '+FF;x.fillStyle=b[2]?'#1a1a1a':'#fff';x.textAlign='center';x.fillText(b[0],bx+w/2,by+51);x.textAlign='left';P_.btn.push({x:bx,y:by,w,h:80,a:b[1]});bx+=w+gap});
+    {let ty=y+104;txt(x,'這個情境要注意',40,ty,25,'#fff','bold');ty+=40;x.font='23px '+FF;const ls=d.tips.flatMap(t=>wrapT(x,'・'+t,950));ls.slice(0,Math.max(0,Math.floor((Hh-150-ty)/33)+1)).forEach(l=>{txt(x,l,40,ty,23,'#c9ced6');ty+=33})}
+    btns.push(['再試一次','go',1],['下一個情境','next'],['雙手龍頭：'+(XR.two?'開':'關'),'two'],['離開 VR','exit'])}
+  const bw=st==='pause'?[260,260,200]:st==='ready'?[230,250,240,180]:[230,250,240,180],gap=20;let bx=40;P_.btn=[];
+  // 開始前可以換情境
+  if(st==='ready'){const ny=Hh-210;btns.push(['◀ 上一個','prev',0,40,ny,220],['下一個 ▶','next',0,780,ny,220]);x.textAlign='center';txt(x,'情境 '+(SC+1)+' / '+SCN.length,520,ny+52,30,'#d6dae0','bold');x.textAlign='left'}
+  btns.forEach((b,i)=>{const w=b[5]||bw[i],by=b[4]!=null?b[4]:Hh-118,hv=XR.hv===i;if(b[3]!=null)bx=b[3];x.fillStyle=b[2]?(hv?'#ffe066':'#f5c518'):(hv?'#4a5058':'#2e3339');rr(x,bx,by,w,80,16);x.fill();
+    x.font='bold 30px '+FF;x.fillStyle=b[2]?'#1a1a1a':'#fff';x.textAlign='center';x.fillText(b[0],bx+w/2,by+51);x.textAlign='left';P_.btn.push({x:bx,y:by,w,h:80,a:b[1]});bx=b[3]!=null?40:bx+w+gap});
   P_.t.needsUpdate=true}
 function drawHUD(now){const kmh=Math.round(P.v*3.6),G=S.sg,bl=G&&G.side&&Math.floor(now/360)%2===0,n=(S.state==='run'||S.state==='pause')?(NAV[S.d.id]||(()=>['',null]))(S):['',null];
   const ns=n[0]+(n[1]!=null?'　'+Math.max(0,Math.round(n[1]))+' m':''),fp=XR.fps?Math.round(XR.fpsv)+' fps':'';
@@ -894,6 +897,7 @@ function drawMsg(){const te=$('toast'),big=$('big').textContent,tOn=/^on/.test(t
     txt(x,s.length>18?s.slice(0,18)+'…':s,400,138,44,'#fff','bold')}x.textAlign='left';PG.t.needsUpdate=true}
 function uiAct(a){if(a==='go')go();else if(a==='resume')pause();else if(a==='restart'){restart()}
   else if(a==='two'){XR.two=!XR.two;xrSave()}else if(a==='tun'){XR.tun=!XR.tun;xrSave()}
+  else if(a==='next'||a==='prev'){load((SC+(a==='next'?1:-1)+SCN.length)%SCN.length)}
   else if(a==='exit'){const s=R.xr.getSession();if(s)s.end()}tone(1100,'sine',.06,0,.06)}
 function xrFrame(dt,now){
   // 等到追蹤到頭部才校正正前方
@@ -917,9 +921,9 @@ function xrFrame(dt,now){
   bar.rotation.y=XR.two||XR.bare?clamp(XR.ha,-.6,.6):P.steer*1.1;
   R.setClearColor(sky);R.render(scene,xcam);
   XR.fc++;if(now-XR.ft>500){XR.fpsv=XR.fc*1000/(now-XR.ft);XR.fc=0;XR.ft=now}}
-{const n=$('vrNote');if(n)n.textContent='要用 VR，請用 Meta Quest 瀏覽器開啟這個頁面（網址須為 HTTPS）。目前只有情境 1 支援 VR。';
+{const n=$('vrNote');if(n)n.textContent='要用 VR，請用 Meta Quest 瀏覽器開啟這個頁面（網址須為 HTTPS）。所有情境都能進入 VR。';
  $('vr2').checked=XR.two;$('vrtun').checked=XR.tun;$('vr2').onchange=e=>{XR.two=e.target.checked;xrSave()};$('vrtun').onchange=e=>{XR.tun=e.target.checked;xrSave()};
- if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(v=>{XR.ok=!!v;if(v&&n)n.textContent='這個瀏覽器支援 VR：選情境 1，按「進入 VR」。如果被擋下，請改用獨立網頁版。';if(S)card()}).catch(()=>{})}
+ if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(v=>{XR.ok=!!v;if(v&&n)n.textContent='這個瀏覽器支援 VR：選好情境，按「進入 VR」；在 VR 裡也能換情境。如果被擋下，請改用獨立網頁版。';if(S)card()}).catch(()=>{})}
 
 /* ---------- 同步觀看：VR 眼鏡（或騎乘的電腦）把畫面狀態傳給另一台電腦，作法同校園導覽 ---------- */
 const SHP='trisim-scooter-',BLOCK='連不上配對服務。學校網路可能擋住了，請改用手機分享的網路再試一次';
