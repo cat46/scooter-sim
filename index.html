@@ -145,7 +145,7 @@ ul.ck{list-style:none;padding:0;margin:4px 0 10px}ul.ck li{margin:2px 0}ul.ck li
       <h2>VR 設定（Meta Quest）</h2>
       <label class="chk"><input id="vr2" type="checkbox">雙手龍頭模式：兩手像握龍頭一樣轉動來轉向</label>
       <label class="chk"><input id="vrtun" type="checkbox" checked>隧道視野：轉彎或高速時視野邊緣變暗，減少暈眩</label>
-      <label class="row" style="grid-template-columns:8.5em minmax(0,1fr)">轉向靈敏度<select id="vrsens"><option value="0">低</option><option value="1">中（預設）</option><option value="2">高</option></select></label>
+      <label class="row" style="grid-template-columns:8.5em minmax(0,1fr)">轉向靈敏度<select id="vrsens"><option value="0">低（預設）</option><option value="1">中</option><option value="2">高</option></select></label>
       <p class="note" id="vrNote"></p>
       <h2>同步觀看</h2>
       <p class="note">戴 VR 眼鏡（或正在騎的電腦）按「取得代碼」。另一台電腦打開同一個網址，輸入六位數代碼，就能同步看到騎乘畫面、結果與紀錄。</p>
@@ -387,7 +387,29 @@ function parked(x,z,col,dz){return actor({mesh:car(col),x,z,dx:0,dz:dz||-1,label
 function withDoor(a,col){const pv=new THREE.Group();pv.position.set(.9,0,.9);part(pv,lam(col),[.03,.68,-.53],[.08,.62,1.05]);a.mesh.add(pv);a.door={pv,th:0};return a}
 
 /* ---------- scenarios ---------- */
+// 操作練習：依目前的裝置提示要按哪裡
+const PMODE=()=>XR.on?(XR.bare?'bare':'vr'):'key';
+const PSTEP=[
+ {t:'按住油門，加速到 15 km/h',h:{key:'↑ 或 W',vr:'右扳機',bare:'右手捏住'},ok:S=>P.v*3.6>=15},
+ {t:'按煞車，把車停下來',h:{key:'↓ 或空白鍵',vr:'左扳機',bare:'左手捏住'},ok:S=>P.v<.4&&IN.brk>.2},
+ {t:'打左方向燈',h:{key:'Z',vr:'左手 X 鈕',bare:'食指碰左邊綠鈕'},ok:S=>S.sg.side==='L'},
+ {t:'再按一次，關掉方向燈',h:{key:'Z',vr:'左手 X 鈕',bare:'再碰左邊綠鈕'},ok:S=>!S.sg.side},
+ {t:'打右方向燈',h:{key:'C',vr:'左手 Y 鈕',bare:'食指碰右邊綠鈕'},ok:S=>S.sg.side==='R'},
+ {t:'再按一次，關掉方向燈',h:{key:'C',vr:'左手 Y 鈕',bare:'再碰右邊綠鈕'},ok:S=>!S.sg.side},
+ {t:'起步，龍頭往左轉一點',h:{key:'← 或 A',vr:'左搖桿往左',bare:'雙手往左轉'},ok:S=>P.v>2&&P.yaw-S.y0>.12,go:S=>{S.y0=P.yaw}},
+ {t:'龍頭往右轉，回到正前方',h:{key:'→ 或 D',vr:'左搖桿往右',bare:'雙手往右轉'},ok:S=>P.yaw<S.y0+.03},
+ {t:'發現危險時按「察覺」',h:{key:'H 或點畫面',vr:'右手 A 鈕',bare:null},ok:S=>S.spots.length>0},
+ {t:'煞車停下，完成練習',h:{key:'↓ 或空白鍵',vr:'左扳機',bare:'左手捏住'},ok:S=>P.v<.4}];
+const pHint=st=>st.h[PMODE()]||'';
 const SCN=[
+ {id:'prac',prac:1,name:'操作練習',tag:'開始前先練習',brief:'跟著提示一步一步練習：加速、煞車、打左右方向燈並關掉、轉向，以及按「察覺危險」。路上沒有其他車。',
+ goal:'完成全部練習步驟。',start:[6,230,0,0],
+ tips:['方向燈要在轉彎或換車道前就打好，轉完要記得關。','煞車時兩手都要有準備，下雨天煞車距離會變長。','一發現可能的危險就按「察覺」，越早越好。'],
+ setup(){S.pr=0;S.steps=PSTEP.filter(st=>st.h[PMODE()]!==null);S.y0=P.yaw;S.pw=0},
+ tick(S,dt){if(S.state!=='run'||S.pr>=S.steps.length)return;const st=S.steps[S.pr];if(!st.ok(S)){S.pw=0;return}
+   if((S.pw+=dt)<.25)return;S.pw=0;S.pr++;const nx=S.steps[S.pr];
+   if(nx){if(nx.go)nx.go(S);chime(true);toast('✓ 很好！下一步：'+nx.t,'ok')}},
+ done:(P,S)=>S.pr>=S.steps.length},
 {id:'left',name:'直接左轉',tag:'路口・對向直行車',
  brief:'綠燈，你在外側車道，前方路口要直接左轉。要先打左方向燈、在路口前 30 公尺換到內側車道。對向有一輛大貨車停著等左轉，擋住了它後面車道的視線。',
  goal:'換到內側車道後在前方路口左轉，往西騎出 40 公尺。',start:[6,105,0,8],
@@ -581,7 +603,7 @@ function step(dt){
   const ms=.6/(1+P.v/4.2);P.steer+=clamp(IN.steer*ms-P.steer,-2*dt,2*dt);
   const a=IN.thr*3.4*(1-P.v/16.7)-IN.brk*7*e.grip-.05*P.v-(P.v>.1?.25:0);
   P.v=Math.max(0,P.v+a*dt);P.yaw+=P.v*Math.tan(P.steer)/1.35*dt;
-  P.x-=Math.sin(P.yaw)*P.v*dt;P.z-=Math.cos(P.yaw)*P.v*dt;S.vmax=Math.max(S.vmax,P.v);sigUpd(dt);
+  P.x-=Math.sin(P.yaw)*P.v*dt;P.z-=Math.cos(P.yaw)*P.v*dt;S.vmax=Math.max(S.vmax,P.v);if(!S.d.prac)sigUpd(dt);
   if(S.d.tick)S.d.tick(S,dt);if(S.state!=='run')return;
   actors.forEach(x=>upd(x,dt));
   if(S.hazT==null&&S.d.haz&&S.d.haz(S))S.hazT=S.t;
@@ -592,13 +614,13 @@ function step(dt){
   const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
   for(const x of actors){const d=Math.min(dist(x,P.x+fx*.55,P.z+fz*.55),dist(x,P.x-fx*.55,P.z-fz*.55))-.38;
     if(x===S.haz)S.minD=Math.min(S.minD,Math.max(0,d));if(d<=0){finish('crash',x.label);return}}
-  if(!onRoad(P.x,P.z)){finish('curb');return}
+  if(!onRoad(P.x,P.z)){if(S.d.prac){const st=S.d.start;Object.assign(P,{x:st[0],z:st[1],yaw:st[2],v:0,steer:0});S.y0=0;syncRig();toast('騎出路面了，回到起點繼續練習','info');return}finish('curb');return}
   if(S.d.done&&S.d.done(P,S)){finish('ok');return}
-  if(S.d.done&&S.t>75)finish('time')}
+  if(S.d.done&&!S.d.prac&&S.t>75)finish('time')}
 const RES={ok:'安全通過',crash:'發生碰撞',curb:'騎上人行道',time:'逾時未完成',rule:'違規'};
 function spot(){if(!S||S.state!=='run'||!S.d.done)return;const l=S.spots[S.spots.length-1];if(l!=null&&S.t-l<.3)return;S.spots.push(S.t);tone(1250,'sine',.08,0,.09);
   const f=$('flag');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
-function perc(){const h=S.hazT,sp=S.spots;if(!S.d.done)return null;const fa=h==null?sp.length:sp.filter(t=>t<h-1).length;
+function perc(){const h=S.hazT,sp=S.spots;if(!S.d.done||S.d.prac)return null;const fa=h==null?sp.length:sp.filter(t=>t<h-1).length;
   if(h==null)return{t:null,pts:null,fa};const v=sp.find(t=>t>=h-1);if(fa>=4)return{t:v==null?null:Math.max(0,v-h),pts:0,fa,spam:1};
   if(v==null)return{t:null,pts:0,fa};const t=Math.max(0,v-h);return{t,pts:t<=.8?5:t<=1.5?4:t<=2.5?3:t<=3.5?2:t<=5?1:0,fa}}
 /* ---------- turn signals: toggle + maneuver detection ---------- */
@@ -644,12 +666,13 @@ function sgSum(){const ev=S.sg.ev,m=ev.filter(e=>e.type==='turn'||e.type==='lane
   return{ev,m:m.length,ok,clean:ev.every(e=>e.grade==='ok')}}
 function rec(){S.rec.push({t:S.t,sg:S.sg.side,p:[P.x,P.z,P.yaw],a:actors.map(a=>[a.x,a.z,a.dx,a.dz,a.hl,a.hw,a===S.haz?1:0,a.door?a.door.th:0])})}
 function finish(k,what){rec();S.state='end';S.res=k;S.what=what;if(k==='crash'){P.v=0;S.shake=.5;crashSnd();const f=$('fx');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
-  const hz=S.haz&&S.minD<1e8;S.sgs=sgSum();S.ck=k==='ok'?[1,!hz||S.minD>=2.5?1:0,S.over<1&&S.sgs.clean?1:0]:[0,0,0];S.stars=S.d.done?S.ck.reduce((a,b)=>a+b,0):null;
+  const hz=S.haz&&S.minD<1e8;S.sgs=sgSum();S.ck=k==='ok'?[1,!hz||S.minD>=2.5?1:0,S.over<1&&S.sgs.clean?1:0]:[0,0,0];S.stars=S.d.done&&!S.d.prac?S.ck.reduce((a,b)=>a+b,0):null;
   if(S.stars!=null&&S.stars>(BEST[S.d.id]||0)){BEST[S.d.id]=S.stars;S.newBest=1;try{localStorage.setItem('trisim-best',JSON.stringify(BEST))}catch(_){}stars()}
   const near=k==='ok'&&hz&&S.minD<1.5;S.near=near;S.pc=perc();
-  toast(k==='ok'?(near?'驚險通過！':'安全通過'):k==='crash'?'碰撞！':RES[k],k==='ok'?'ok':'bad');chime(k==='ok');
+  if(S.d.prac&&k==='ok')try{localStorage.setItem('trisim-prac','1')}catch(_){}
+  toast(k==='ok'?(S.d.prac?'練習完成！':near?'驚險通過！':'安全通過'):k==='crash'?'碰撞！':RES[k],k==='ok'?'ok':'bad');chime(k==='ok');
   const rt=S.hazT==null?'—':S.brakeT!=null?(S.brakeT-S.hazT).toFixed(2)+' 秒':'未煞車';
-  LOG.push({n:LOG.length+1,sc:S.d.name,env:ENV[ENVK].name,res:k==='rule'?'違規：'+what:RES[k]+(what&&k==='crash'?'（'+what+'）':''),pt:S.pc?(S.pc.t!=null?S.pc.t.toFixed(2)+' 秒':S.pc.pts===0?'沒察覺':'—'):'—',ps:S.pc&&S.pc.pts!=null?S.pc.pts+' / 5':'—',sg:S.sgs.m?S.sgs.ok+' / '+S.sgs.m+' 正確'+(S.sgs.ev.length>S.sgs.m?'，另有違規':''):S.sgs.ev.length?'有違規':'—',ok:k==='ok',st:S.stars==null?'—':'★'.repeat(S.stars)+'☆'.repeat(3-S.stars),rt,md:S.haz&&S.minD<1e8?S.minD.toFixed(1)+' 公尺':'—',vm:Math.round(S.vmax*3.6)+' km/h'});
+  LOG.push({n:LOG.length+1,sc:S.d.name,env:ENV[ENVK].name,res:k==='rule'?'違規：'+what:(S.d.prac&&k==='ok'?'練習完成':RES[k])+(what&&k==='crash'?'（'+what+'）':''),pt:S.pc?(S.pc.t!=null?S.pc.t.toFixed(2)+' 秒':S.pc.pts===0?'沒察覺':'—'):'—',ps:S.pc&&S.pc.pts!=null?S.pc.pts+' / 5':'—',sg:S.sgs.m?S.sgs.ok+' / '+S.sgs.m+' 正確'+(S.sgs.ev.length>S.sgs.m?'，另有違規':''):S.sgs.ev.length?'有違規':'—',ok:k==='ok',st:S.stars==null?'—':'★'.repeat(S.stars)+'☆'.repeat(3-S.stars),rt,md:S.haz&&S.minD<1e8?S.minD.toFixed(1)+' 公尺':'—',vm:Math.round(S.vmax*3.6)+' km/h'});
   log();card();shEnd()}
 let tt=0;function toast(t,c){if(SH.v.size)shSend({k:'t',t,c});const el=$('toast');el.textContent=t;el.className='on '+c;clearTimeout(tt);tt=setTimeout(()=>el.className=c,1600)}
 function syncRig(){let ox=0,oz=0;if(S&&S.shake>0&&!RM&&!XR.on){ox=(Math.random()-.5)*S.shake*.6;oz=(Math.random()-.5)*S.shake*.6}
@@ -662,7 +685,8 @@ const NAV={
  inner:()=>['↑ 直行通過路口',P.z+30],door:()=>['↑ 沿路直行',P.z-20],ped:()=>['↑ 沿路直行',P.z+140],
  right:()=>['↑ 直行通過路口',P.z+200],brake:()=>['↑ 跟著前車直行',P.z+60],oncoming:()=>['↑ 直行通過路口',P.z+200],
  twostage:S=>!S.boxed?['↑ 直行進入右前方待轉區',Math.hypot(P.x-5.7,P.z+3)]:!S.ew?['■ 在待轉區等橫向綠燈',null]:['↰ 左轉往西',P.x+40],
- free:()=>['自由騎乘',null]};
+ free:()=>['自由騎乘',null],
+ prac:S=>{const st=S.steps&&S.steps[S.pr];return st?[(S.pr+1)+'/'+S.steps.length+' '+st.t+(pHint(st)?'（'+pHint(st)+'）':''),null]:['練習完成',null]}};
 function nav(){const el=$('nav');if(S.state!=='run'&&S.state!=='pause'){el.textContent='';return}
   const n=(NAV[S.d.id]||(()=>['',null]))(S);el.innerHTML=esc(n[0])+(n[1]!=null?`<i>${Math.max(0,Math.round(n[1]))} m</i>`:'')}
 /* ---------- audio ---------- */
@@ -686,8 +710,8 @@ function crashSnd(){if(!AC||MUTE||!EN)return;const t=AC.currentTime,s=AC.createB
 function mute(){MUTE=!MUTE;try{localStorage.setItem('trisim-mute',MUTE?'1':'0')}catch(_){}toast(MUTE?'音效關閉':'音效開啟','info');card()}
 /* ---------- stars & progress ---------- */
 let BEST={};try{BEST=JSON.parse(localStorage.getItem('trisim-best')||'{}')||{}}catch(_){BEST={}}
-function stars(){const sc=SCN.filter(d=>d.done);let tot=0;
-  document.querySelectorAll('.sc').forEach((b,i)=>{const d=SCN[i],el=b.querySelector('.st');if(!d.done||!el)return;const n=BEST[d.id]||0;tot+=n;el.innerHTML=sStr(n)});
+function stars(){const sc=SCN.filter(d=>d.done&&!d.prac);let tot=0;
+  document.querySelectorAll('.sc').forEach((b,i)=>{const d=SCN[i],el=b.querySelector('.st');if(!d.done||d.prac||!el)return;const n=BEST[d.id]||0;tot+=n;el.innerHTML=sStr(n)});
   $('tot').textContent=`已獲得 ${tot} / ${sc.length*3} ★`}
 /* ---------- replay (top-down reconstruction) ---------- */
 let rpOn=false,rpT=0,rpL=0;
@@ -758,19 +782,19 @@ $('copy').onclick=()=>{const csv=['編號,情境,天候,結果,星等,察覺時�
 addEventListener('claude:export',e=>e.detail.setRows('#log',LOG.map(r=>({'#':r.n,'情境':r.sc,'天候':r.env,'結果':r.res,'星等':r.st||'','察覺時間':r.pt||'','察覺分數':r.ps||'','方向燈':r.sg||'','反應時間':r.rt,'最近距離':r.md,'最高時速':r.vm}))));
 
 /* ---------- UI ---------- */
-$('list').innerHTML=SCN.map((d,i)=>`<button class="sc" data-i="${i}"><b>${i+1}. ${d.name}${d.done?'<span class="st"></span>':''}</b><span>${d.tag}</span></button>`).join('');
+$('list').innerHTML=SCN.map((d,i)=>`<button class="sc" data-i="${i}"><b>${i+1}. ${d.name}${d.done&&!d.prac?'<span class="st"></span>':''}</b><span>${d.tag}</span></button>`).join('');
 document.querySelectorAll('.sc').forEach(b=>b.onclick=()=>{if(W.on){toast('觀看中，請在對方的裝置選情境','info');return}load(+b.dataset.i);stage.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
 $('envs').innerHTML=Object.entries(ENV).map(([k,e])=>`<button data-k="${k}">${e.name}</button>`).join('');
 document.querySelectorAll('#envs button').forEach(b=>b.onclick=()=>{ENVK=b.dataset.k;applyEnv();if(ENV[ENVK].grip<1)toast('路面濕滑，煞車距離變長','info')});
 ['fov','ang'].forEach(i=>$(i).addEventListener('input',applyCams));$('lay').onchange=layout;
 $('var').checked=VAR;$('var').onchange=e=>{VAR=e.target.checked;try{localStorage.setItem('trisim-var',VAR?'1':'0')}catch(_){}if(S.state==='ready')load(SC)};
-$('rnd').onclick=()=>{const ids=SCN.map((d,i)=>i).filter(i=>SCN[i].done&&i!==SC),ks=Object.keys(ENV);ENVK=ks[Math.floor(Math.random()*ks.length)];load(ids[Math.floor(Math.random()*ids.length)]);
+$('rnd').onclick=()=>{const ids=SCN.map((d,i)=>i).filter(i=>SCN[i].done&&!SCN[i].prac&&i!==SC),ks=Object.keys(ENV);ENVK=ks[Math.floor(Math.random()*ks.length)];load(ids[Math.floor(Math.random()*ids.length)]);
   toast(SCN[SC].name+'・'+ENV[ENVK].name,'info');stage.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})};
 stars();new ResizeObserver(layout).observe(stage);document.addEventListener('fullscreenchange',layout);
 
 /* ---------- WebXR：Meta Quest VR（所有情境） ---------- */
-const XR={sens:1,hs:0,sep0:null,ok:false,on:false,two:false,tun:true,fps:false,th:0,fo:0,tn:0,ls:'',et:0,rc:0,hv:-1,prev:{},fc:0,ft:0,fpsv:0,ha:0};
-try{const v=localStorage.getItem('trisim-vrsens');if(v!=null)XR.sens=clamp(+v|0,0,2);XR.two=localStorage.getItem('trisim-vr2')==='1';XR.tun=localStorage.getItem('trisim-vrtun')!=='0'}catch(_){}
+const XR={sens:0,hs:0,sep0:null,ok:false,on:false,two:false,tun:true,fps:false,th:0,fo:0,tn:0,ls:'',et:0,rc:0,hv:-1,prev:{},fc:0,ft:0,fpsv:0,ha:0};
+try{const v=localStorage.getItem('trisim-vrsens2');if(v!=null)XR.sens=clamp(+v|0,0,2);XR.two=localStorage.getItem('trisim-vr2')==='1';XR.tun=localStorage.getItem('trisim-vrtun')!=='0'}catch(_){}
 R.xr.enabled=true;R.xr.setReferenceSpaceType('local');R.xr.setFramebufferScaleFactor(.9);
 const xrig=new THREE.Group();xrig.position.y=1.42;rig.add(xrig);
 const xcam=new THREE.PerspectiveCamera(70,1,.05,320);xrig.add(xcam);
@@ -814,10 +838,11 @@ const ray=new THREE.Raycaster(),_v=new THREE.Vector3(),_q=new THREE.Quaternion()
 function pulse(hand,s,ms){ctl.forEach(c=>{const src=c.userData.src;if(!src||!src.gamepad||(hand&&src.handedness!==hand))return;const h=src.gamepad.hapticActuators;try{if(h&&h[0])h[0].pulse(s,ms)}catch(_){}})}
 function recenter(){const p=xcam.position;_e.setFromQuaternion(xcam.quaternion,'YXZ');const y=_e.y;
   xrig.rotation.y=-y;_v.copy(p).applyAxisAngle(new THREE.Vector3(0,1,0),-y);xrig.position.set(-_v.x,1.42-_v.y,-_v.z)}
-function xrSave(){try{localStorage.setItem('trisim-vrsens',XR.sens);localStorage.setItem('trisim-vr2',XR.two?'1':'0');localStorage.setItem('trisim-vrtun',XR.tun?'1':'0')}catch(_){}
+function xrSave(){try{localStorage.setItem('trisim-vrsens2',XR.sens);localStorage.setItem('trisim-vr2',XR.two?'1':'0');localStorage.setItem('trisim-vrtun',XR.tun?'1':'0')}catch(_){}
   const a=$('vr2'),b=$('vrtun'),c=$('vrsens');if(a)a.checked=XR.two;if(b)b.checked=XR.tun;if(c)c.value=XR.sens}
 async function xrEnter(){audioInit();if(!navigator.xr){toast('這個瀏覽器不支援 VR','bad');return}
-  if(S.state!=='ready')load(SC);
+  let pd=false;try{pd=localStorage.getItem('trisim-prac')==='1'}catch(_){}
+  if(!pd&&SC!==0){load(0);toast('第一次進入 VR，先做操作練習','info')}else if(S.state!=='ready')load(SC);
   let ss;try{ss=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']})}catch(e){toast(e&&e.name==='SecurityError'?'這個頁面不允許進入 VR，請改用獨立網頁版':'無法進入 VR：'+(e&&e.message||'裝置不支援'),'bad');return}
   try{await R.xr.setSession(ss)}catch(e){toast('無法進入 VR','bad');try{ss.end()}catch(_){}return}
   XR.on=true;XR.rc=1;XR.fo=0;XR.th=0;XR.ls='';PM.key=PH.key=PG.key='';
@@ -904,7 +929,7 @@ function drawHUD(now){const kmh=Math.round(P.v*3.6),G=S.sg,bl=G&&G.side&&Math.fl
   ar('L',50);ar('R',450);
   x.textAlign='center';txt(x,String(kmh),215,98,84,kmh>52?'#ff6b5b':'#fff','bold');txt(x,'km/h',315,96,24,'#aab2bd');
   x.beginPath();x.arc(380,58,28,0,7);x.fillStyle='#fff';x.fill();x.lineWidth=7;x.strokeStyle='#d7261e';x.stroke();txt(x,'50',380,68,26,'#111','bold');
-  txt(x,ns,250,160,28,'#f5c518');if(fp)txt(x,fp,250,192,20,'#9fe3b5');x.textAlign='left';PH.t.needsUpdate=true}
+  {x.font='28px '+FF;const fs=Math.max(17,Math.floor(28*Math.min(1,470/x.measureText(ns).width)));txt(x,ns,250,160,fs,'#f5c518')};if(fp)txt(x,fp,250,192,20,'#9fe3b5');x.textAlign='left';PH.t.needsUpdate=true}
 function drawMsg(){const te=$('toast'),big=$('big').textContent,tOn=/^on/.test(te.className),s=big||(tOn?te.textContent:''),c=big?'big':te.className;
   const key=s+'|'+c;if(key===PG.key)return;PG.key=key;PG.m.visible=!!s;if(!s)return;const x=PG.x;x.clearRect(0,0,800,240);
   x.textAlign='center';if(big){txt(x,s,400,190,170,'#fff','bold')}
