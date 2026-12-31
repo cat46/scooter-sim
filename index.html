@@ -29,6 +29,7 @@ h2{font-size:19px;margin:0 0 10px}
 #toast.bad{background:var(--r);color:#fff}#toast.ok{background:var(--y);color:#111}#toast.info{background:rgba(10,12,14,.8);color:#fff}
 #touch{display:none;position:absolute;inset:auto 0 8px 0;justify-content:space-between;padding:0 10px;pointer-events:none}
 @media (pointer:coarse){#touch{display:flex}}
+.quest #touch{display:flex;bottom:14px}.quest #touch button{width:84px;height:68px;font-size:18px}.quest #touch div{gap:12px}
 #touch div{display:flex;gap:8px}
 #touch button{pointer-events:auto;width:60px;height:52px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(20,22,25,.6);color:#fff;font:700 15px 'Noto Sans TC',sans-serif;touch-action:none}
 #touch button.g{background:rgba(245,196,0,.75);color:#111}#touch button.hz{background:rgba(255,90,67,.8)}
@@ -511,10 +512,18 @@ function render(){
 
 /* ---------- input ---------- */
 const K={},T={};let ks=0,gpA=false,gpX=false,gpL=false,gpR=false,hd=0,lk=0;
+// Quest 瀏覽器：顯示畫面按鈕（手把光束指著按住即可）；虛擬鍵盤常沒有鍵位代碼，而且按下立刻放開
+const QUEST=/OculusBrowser|Quest/i.test(navigator.userAgent);if(QUEST)document.documentElement.classList.add('quest');
+const KEYC={ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',' ':'Space',Enter:'Enter',Escape:'Escape'};
+const kc=e=>e.code&&e.code!=='Unidentified'?e.code:KEYC[e.key]||(e.key&&e.key.length===1&&/[a-z]/i.test(e.key)?'Key'+e.key.toUpperCase():'');
+const KT={};
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,select,textarea'))return;
-  K[e.code]=1;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  const code=kc(e);if(!code)return;const ev=e;e={code,repeat:ev.repeat,preventDefault:()=>ev.preventDefault()};
+  K[e.code]=1;KT[e.code]=performance.now();clearTimeout(KT['t'+e.code]);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if(e.repeat)return;if(e.code==='Enter'){e.preventDefault();go()}if(e.code==='KeyR')restart();if(e.code==='KeyN')next();if(e.code==='KeyP'||e.code==='Escape')pause();if(e.code==='KeyH')spot();if(e.code==='KeyZ')setSig('L');if(e.code==='KeyC')setSig('R');if(e.code==='KeyM')mute()});
-addEventListener('keyup',e=>{K[e.code]=0});
+addEventListener('keyup',e=>{const c=kc(e);if(!c)return;const held=performance.now()-(KT[c]||0);
+  // 虛擬鍵盤一按就放開：讓油門、煞車、轉向維持 0.35 秒，連續點按就像按住
+  if(held<120){KT['t'+c]=setTimeout(()=>{K[c]=0},350)}else K[c]=0});
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
 document.querySelectorAll('#touch .sgb').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setSig(b.dataset.g)}));
 document.querySelector('#touch .hz').addEventListener('pointerdown',e=>{e.preventDefault();spot()});
