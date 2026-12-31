@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三螢幕機車道路模擬器</title>
+<meta name="claude:search" content="A three-screen motorcycle riding simulator in the browser: a 3D city street rendered as left, center and right monitor views with rear-view mirrors. Pick a traffic-safety scenario such as a direct left turn against oncoming traffic, a two-stage left turn through the scooter waiting box, a truck's inner-wheel sweep, an opening car door or a pedestrian stepping out, and ride it with the keyboard, a gamepad or touch buttons. Weather and time of day can be switched, hazards vary randomly each try, a hazard-perception button scores how fast you spot danger, turn signals are checked before every turn and lane change, and each attempt logs reaction time and closest distance. Similar to a driving-school hazard perception trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#15171a;--pn:#1f2226;--ln:#30353b;--ink:#eef0f2;--mu:#a7afb8;--y:#f5c400;--r:#ff5a43}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans TC',system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:22px 0 16px}
+h1{font-size:clamp(30px,4.2vw,46px);line-height:1.05;margin:0 0 8px;font-weight:900;letter-spacing:.01em}
+h1 span{color:var(--y)}
+header p{margin:0;color:var(--mu);max-width:70ch}
+h2{font-size:19px;margin:0 0 10px}
+#stage{position:relative;background:#050607;width:100%;user-select:none;-webkit-user-select:none;touch-action:none}
+#stage:fullscreen{width:100vw;height:100vh}
+#cv{display:block;width:100%}
+#hud{position:absolute;transform:translate(-50%,-100%);background:rgba(10,12,14,.72);border-radius:10px;padding:4px 14px;display:flex;align-items:baseline;gap:6px;pointer-events:none;white-space:nowrap}
+#hud b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+#hud span{font-size:13px;color:var(--mu)}
+#hud i{font-style:normal;font-size:13px;color:var(--mu);margin-left:8px;font-variant-numeric:tabular-nums}
+#toast{position:absolute;transform:translateX(-50%);padding:6px 16px;border-radius:8px;font-weight:700;font-size:18px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
+#toast.on{opacity:1}
+#toast.bad{background:var(--r);color:#fff}#toast.ok{background:var(--y);color:#111}#toast.info{background:rgba(10,12,14,.8);color:#fff}
+#touch{display:none;position:absolute;inset:auto 0 8px 0;justify-content:space-between;padding:0 10px;pointer-events:none}
+@media (pointer:coarse){#touch{display:flex}}
+#touch div{display:flex;gap:8px}
+#touch button{pointer-events:auto;width:60px;height:52px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(20,22,25,.6);color:#fff;font:700 15px 'Noto Sans TC',sans-serif;touch-action:none}
+#touch button.g{background:rgba(245,196,0,.75);color:#111}#touch button.hz{background:rgba(255,90,67,.8)}
+#flag{position:absolute;transform:translate(-50%,-50%);background:var(--r);color:#fff;font-weight:900;font-size:20px;padding:6px 16px;border-radius:10px;pointer-events:none;opacity:0}
+#flag.on{animation:fg .6s ease-out}@keyframes fg{0%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+#card{margin-top:0;background:var(--pn);border-bottom:1px solid var(--ln)}
+#card .in{max-width:1240px;margin:0 auto;padding:18px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:start}
+@media(max-width:760px){#card .in{grid-template-columns:minmax(0,1fr)}}
+#card .in.end{grid-template-columns:minmax(0,1fr)}#card .in.end .act{order:-1}
+#card h3{margin:0 0 4px;font-size:24px;line-height:1.2}
+#card .tag{color:var(--y);font-size:14px;font-weight:700}
+#card p{margin:6px 0 0;max-width:70ch}
+#card .goal{color:var(--mu)}
+.res{font-size:26px;font-weight:900;margin:0 0 6px}.res.bad{color:var(--r)}.res.ok{color:var(--y)}
+.stats{display:flex;flex-wrap:wrap;gap:10px 28px;margin:10px 0}
+.stats div{display:flex;flex-direction:column}.stats b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}.stats span{font-size:13px;color:var(--mu)}
+ul.tips{margin:8px 0 0;padding-left:1.2em;max-width:72ch}ul.tips li{margin:3px 0}
+.act{display:flex;flex-wrap:wrap;gap:10px}
+button{font:inherit}
+.btn{min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid var(--ln);background:#2a2e33;color:var(--ink);font-weight:700;cursor:pointer}
+.btn.p{background:var(--y);border-color:var(--y);color:#111}
+.btn:focus-visible,.sc:focus-visible,.seg button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{padding:26px 0 40px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.sc{text-align:left;min-height:64px;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--pn);color:var(--ink);cursor:pointer}
+.sc b{display:block;font-size:16px}.sc span{font-size:13px;color:var(--mu)}
+.sc.on{border-color:var(--y);background:#2c2a1c}.sc.on span{color:#e9dca2}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
+.seg button{min-height:44px;padding:6px 16px;border-radius:10px;border:1px solid var(--ln);background:var(--pn);color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--y);color:#111;border-color:var(--y);font-weight:700}
+label.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;align-items:center;gap:10px;margin:8px 0;font-size:15px}
+label.row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mu)}
+input[type=range]{width:100%;accent-color:var(--y);height:28px}
+select{font-size:16px;min-height:44px;padding:6px 10px;border-radius:8px;background:var(--pn);color:var(--ink);border:1px solid var(--ln)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--y)}
+.note{font-size:13px;color:var(--mu)}
+section.blk{margin-top:34px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 28px}
+.keys div{border-top:1px solid var(--ln);padding-top:8px}
+kbd{display:inline-block;min-width:1.8em;text-align:center;padding:1px 6px;border:1px solid var(--ln);border-bottom-width:3px;border-radius:6px;background:#24282d;font:13px/1.5 system-ui,sans-serif;margin:0 2px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--ln);white-space:nowrap}
+th{color:var(--mu);font-weight:400;font-size:13px}
+td.bad{color:var(--r)}td.ok{color:var(--y)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.hd h2{margin:0}
+ol.steps{padding-left:1.3em;max-width:75ch}ol.steps li{margin:6px 0}
+code{background:#24282d;padding:1px 6px;border-radius:5px;font-size:14px;overflow-wrap:anywhere}
+#nav{position:absolute;transform:translateX(-50%);background:rgba(10,12,14,.75);padding:4px 14px;border-radius:10px;font-weight:700;font-size:16px;white-space:nowrap;pointer-events:none;display:flex;gap:10px;align-items:baseline}
+#nav:empty{display:none}
+#nav i{font-style:normal;color:var(--mu);font-weight:400;font-size:13px;font-variant-numeric:tabular-nums}
+#big{position:absolute;transform:translate(-50%,-50%);font:900 76px/1 'Noto Sans TC',sans-serif;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.7);pointer-events:none;white-space:nowrap}
+#lim{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:3px solid #d62b1e;background:#fff;color:#111;font:700 12px system-ui,sans-serif;align-self:center;margin-right:4px}
+#hud b.over{color:var(--r)}
+#hud .ti{color:#2c4a38;font-size:22px;align-self:center;line-height:1}#hud .ti.on{color:#19e07a}#hud .ti.arm{color:#3f6f52}
+.sgl{list-style:none;padding:0;margin:4px 0 10px;font-size:15px}.sgl li{margin:2px 0}.sgl li.ok::before{content:'✓';color:var(--y);margin-right:8px;font-weight:700}.sgl li.bad::before{content:'✗';color:var(--r);margin-right:8px;font-weight:700}.sgl li.bad{color:#ffb4a8}.sgl i{font-style:normal;color:var(--mu);font-size:13px;margin-right:6px}
+#fx{position:absolute;inset:0;pointer-events:none;background:radial-gradient(transparent 35%,rgba(255,40,20,.6));opacity:0}
+#fx.on{animation:fl .8s ease-out}@keyframes fl{0%{opacity:1}100%{opacity:0}}
+.stars{font-size:30px;letter-spacing:4px;color:var(--y);line-height:1.2}s.dim{color:#565c64;text-decoration:none}
+
+.perc{border-left:4px solid var(--r);padding:4px 12px;margin:6px 0 10px;display:flex;flex-direction:column}.perc b{font-size:18px}.perc span{font-size:14px;color:var(--mu)}
+ul.ck{list-style:none;padding:0;margin:4px 0 10px}ul.ck li{margin:2px 0}ul.ck li::before{content:'✓';color:var(--y);font-weight:700;margin-right:8px}ul.ck li.no{color:var(--mu)}ul.ck li.no::before{content:'✗';color:var(--r)}
+.sc .st{float:right;color:var(--y);font-size:14px;letter-spacing:1px;margin-left:8px}
+.deb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px 28px}@media(max-width:1000px){.deb{grid-template-columns:minmax(0,1fr)}}
+#rp{width:100%;display:block;border-radius:10px;background:#272b27}
+.rpc{display:flex;gap:10px;align-items:center;margin-top:8px}.rpc input{flex:1}.rpc span{font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums;min-width:4.5em;text-align:right}
+#tot{font-size:14px;color:var(--y);font-weight:400;margin-left:8px}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}#fx.on{animation:none}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>三螢幕<span>機車</span>道路模擬器</h1>
+  <p>左、中、右三個畫面對應三台螢幕。先選一個情境，按「開始騎乘」或 <kbd>Enter</kbd>，再用方向鍵、搖桿或觸控按鈕騎車，看看能不能安全通過。</p>
+</header>
+
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hud"><span class="ti" id="tiL" aria-label="左轉方向燈">◀</span><span id="lim">50</span><b id="spd">0</b><span>km/h</span><i id="clk">0.0 s</i><span class="ti" id="tiR" aria-label="右轉方向燈">▶</span></div>
+  <div id="nav"></div>
+  <div id="big"></div>
+  <div id="toast"></div>
+  <div id="fx"></div>
+  <div id="flag">察覺！</div>
+  <div id="touch">
+    <div><button data-t="l" aria-label="左轉">◀</button><button data-t="r" aria-label="右轉">▶</button></div>
+    <div><button class="sgb" data-g="L" aria-label="左轉方向燈">◁燈</button><button class="sgb" data-g="R" aria-label="右轉方向燈">燈▷</button><button data-s="1" class="hz">危險</button><button data-t="b">煞車</button><button data-t="g" class="g">油門</button></div>
+  </div>
+</div>
+
+<section id="card"><div class="in" id="cardIn">載入 3D 場景中…</div></section>
+
+<main class="wrap">
+  <div class="grid">
+    <div>
+      <h2>情境<span id="tot"></span></h2>
+      <div id="list"></div>
+    </div>
+    <div>
+      <h2>天候與時段</h2>
+      <div class="seg" id="envs"></div>
+      <h2>遊戲設定</h2>
+      <label class="chk"><input id="var" type="checkbox">隨機變化（危險時機、位置、車色每次不同）</label>
+      <p class="note">課堂測驗想讓每個人遇到一樣的狀況時，請關掉隨機變化。</p>
+      <div class="act" style="margin:8px 0 20px"><button class="btn" id="rnd">隨機挑戰：隨機情境＋天候</button></div>
+      <h2>VR 設定（Meta Quest）</h2>
+      <label class="chk"><input id="vr2" type="checkbox">雙手龍頭模式：兩手像握龍頭一樣轉動來轉向</label>
+      <label class="chk"><input id="vrtun" type="checkbox" checked>隧道視野：轉彎或高速時視野邊緣變暗，減少暈眩</label>
+      <p class="note" id="vrNote"></p>
+      <h2>螢幕設定</h2>
+      <label class="row">每台螢幕視野<input id="fov" type="range" min="40" max="90" value="60"><output id="fovO">60°</output></label>
+      <label class="row">側螢幕轉角<input id="ang" type="range" min="0" max="90" value="60"><output id="angO">60°</output></label>
+      <p class="note">轉角等於視野時，三個畫面會無縫接成一個全景。實體螢幕轉幾度，這裡就設幾度。</p>
+      <label class="chk"><input id="mir" type="checkbox" checked>顯示左右後照鏡</label>
+      <label class="row" style="grid-template-columns:8.5em minmax(0,1fr)">版面<select id="lay"><option value="auto">自動</option><option value="tri">三螢幕並排</option><option value="stack">中央大、兩側小</option></select></label>
+    </div>
+  </div>
+
+  <section class="blk">
+    <h2>操作方式</h2>
+    <div class="keys">
+      <div><b>鍵盤</b><br><kbd>↑</kbd>/<kbd>W</kbd> 油門　<kbd>↓</kbd>/<kbd>S</kbd>/<kbd>空白</kbd> 煞車<br><kbd>←</kbd><kbd>→</kbd>/<kbd>A</kbd><kbd>D</kbd> 轉向<br><kbd>Q</kbd>/<kbd>E</kbd> 回頭看左／右（確認死角）<br><kbd>Z</kbd>／<kbd>C</kbd> 左／右方向燈（再按一次關閉）<br><kbd>H</kbd> 或點畫面＝察覺到危險<br><kbd>Enter</kbd> 開始　<kbd>P</kbd> 暫停　<kbd>R</kbd> 重來　<kbd>N</kbd> 下一個　<kbd>M</kbd> 音效</div>
+      <div><b>遊戲搖桿／賽車方向盤</b><br>左類比左右或方向盤＝轉向<br>右扳機 RT＝油門，左扳機 LT＝煞車<br>A 鈕＝開始，X 鈕＝察覺危險，LB／RB＝回頭看<br>十字鍵 ←／→＝左／右方向燈</div>
+      <div><b>Meta Quest VR（情境 1）</b><br>坐著玩。右扳機＝油門，左扳機或握把鍵＝煞車<br>左搖桿＝轉向（或開啟雙手龍頭模式）<br>X／Y＝左／右方向燈，A＝察覺危險<br>B＝重新校正正前方，按下右搖桿＝暫停<br>用手把光束指著面板按鈕，再扣扳機<br>沒拿手把（手勢追蹤）：雙手轉龍頭，右手捏合＝油門，左手捏合＝煞車，手指碰儀表兩側＝方向燈，指著按鈕捏一下＝點選</div>
+      <div><b>Arduino 自製機車龍頭</b><br>以 USB 搖桿（HID）模式送出：<br>X 軸＝龍頭轉向，Y 軸往上＝油門、往下＝煞車。方向燈開關接到第 15、16 號按鈕（瀏覽器編號 14、15），就會對應左、右方向燈。接上後按任一鍵，瀏覽器就會偵測到。</div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="hd"><h2>本次紀錄</h2><button class="btn" id="copy">複製 CSV</button></div>
+    <div class="scroll"><table id="log"><thead><tr><th>#</th><th>情境</th><th>天候</th><th>結果</th><th>星等</th><th>察覺時間</th><th>察覺分數</th><th>方向燈</th><th>反應時間</th><th>與危險物最近距離</th><th>最高時速</th></tr></thead><tbody><tr><td colspan="11" class="note">還沒有紀錄。騎完一次就會出現在這裡，方便課堂討論。</td></tr></tbody></table></div>
+  </section>
+
+  <section class="blk">
+    <h2>接到三台實體螢幕</h2>
+    <ol class="steps">
+      <li>三台同型號螢幕接到同一張顯示卡，兩側螢幕朝騎士轉約 60°。</li>
+      <li>NVIDIA 用「設定 Surround」，AMD 用「Eyefinity」，把三台合併成一個 5760×1080 的大桌面。</li>
+      <li>用 Chrome 或 Edge 開啟這個頁面，按「全螢幕」。全螢幕時一定是三螢幕並排，每個畫面剛好對應一台螢幕。</li>
+      <li>量出眼睛到螢幕的距離 d 和螢幕寬度 w，把「每台螢幕視野」設為 2×atan(w÷2÷d)。例如 27 吋、距離 50 公分約 62°。</li>
+    </ol>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const PI=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const pick=a=>a[Math.floor(rnd()*a.length)];
+
+/* ---------- renderer ---------- */
+const cv=$('cv'),stage=$('stage');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+R.autoClear=false;
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x9cc8ea,90,560);
+const hemi=new THREE.HemisphereLight(0xe6f2ff,0x4a4740,.7);
+const sun=new THREE.DirectionalLight(0xffffff,.85);sun.position.set(-40,100,30);
+scene.add(hemi,sun);
+const DS=THREE.DoubleSide;
+const lam=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c,side:DS},o||{}));
+const bas=c=>new THREE.MeshBasicMaterial({color:c,side:DS});
+const BOX=new THREE.BoxGeometry(1,1,1);
+const CYL=new THREE.CylinderGeometry(1,1,1,14);
+function part(g,mat,p,s,geo){const m=new THREE.Mesh(geo||BOX,mat);m.position.set(p[0],p[1],p[2]);m.scale.set(s[0],s[1],s[2]);g.add(m);return m}
+function inst(geo,mat,list){
+  const m=new THREE.InstancedMesh(geo,mat,list.length),o=new THREE.Object3D(),c=new THREE.Color();
+  list.forEach((t,i)=>{o.position.set(t[0],t[1],t[2]);o.scale.set(t[3],t[4],t[5]);o.rotation.set(0,t[7]||0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix);if(t[6]!=null)m.setColorAt(i,c.setHex(t[6]))});
+  m.frustumCulled=false;scene.add(m);return m}
+
+/* ---------- world ---------- */
+const RX=[-160,0,160],RZ=[160,0,-160,-320],HW=8,X0=-240,X1=240,Z0=-400,Z1=240;
+const land=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),lam(0x666b5f));land.rotation.x=-PI/2;land.position.y=-0.02;scene.add(land);
+const asph=lam(0x3a3d41);
+RX.forEach(x=>part(scene,asph,[x,0,(Z0+Z1)/2],[HW*2,0.02,Z1-Z0]));
+RZ.forEach(z=>part(scene,asph,[(X0+X1)/2,0,z],[X1-X0,0.02,HW*2]));
+
+const WM=[],YM=[];
+const mk=(a,x,z,sx,sz)=>a.push([x,0.03,z,sx,0.02,sz]);
+const segs=(cs,lo,hi)=>{const s=[];let a=lo;[...cs].sort((p,q)=>p-q).forEach(c=>{s.push([a,c-14]);a=c+14});s.push([a,hi]);return s.filter(([p,q])=>q-p>2)};
+RX.forEach(rx=>segs(RZ,Z0,Z1).forEach(([a,b])=>{const m=(a+b)/2,l=b-a;
+  mk(YM,rx-.18,m,.12,l);mk(YM,rx+.18,m,.12,l);mk(WM,rx-7.6,m,.15,l);mk(WM,rx+7.6,m,.15,l);
+  for(let z=a+3;z<b-4;z+=10){mk(WM,rx-4,z+2,.12,4);mk(WM,rx+4,z+2,.12,4)}}));
+RZ.forEach(rz=>segs(RX,X0,X1).forEach(([a,b])=>{const m=(a+b)/2,l=b-a;
+  mk(YM,m,rz-.18,l,.12);mk(YM,m,rz+.18,l,.12);mk(WM,m,rz-7.6,l,.15);mk(WM,m,rz+7.6,l,.15);
+  for(let x=a+3;x<b-4;x+=10){mk(WM,x+2,rz-4,4,.12);mk(WM,x+2,rz+4,4,.12)}}));
+RX.forEach(rx=>RZ.forEach(rz=>{
+  mk(WM,rx+3.85,rz+13.5,7.7,.4);mk(WM,rx-3.85,rz-13.5,7.7,.4);
+  mk(WM,rx-13.5,rz+3.85,.4,7.7);mk(WM,rx+13.5,rz-3.85,.4,7.7);
+  [-1,1].forEach(d=>{for(let k=-7;k<=7;k++){mk(WM,rx+k,rz+d*10.5,.5,3.6);mk(WM,rx+d*10.5,rz+k,3.6,.5)}});
+}));
+inst(BOX,lam(0xe9e9e4),WM);inst(BOX,lam(0xf2c200),YM);
+
+// 「慢」 road marking
+const slowC=document.createElement('canvas');slowC.width=128;slowC.height=170;
+const sx=slowC.getContext('2d');sx.fillStyle='#fff';sx.font='900 140px "Noto Sans TC",sans-serif';sx.textAlign='center';sx.textBaseline='middle';sx.fillText('慢',64,90);
+const slow=new THREE.Mesh(new THREE.PlaneGeometry(3,4),lam(0xffffff,{map:new THREE.CanvasTexture(slowC),transparent:true,depthWrite:false}));
+slow.rotation.x=-PI/2;slow.position.set(5.6,.05,-138);scene.add(slow);
+
+// blocks
+const bnd=(rs,lo,hi)=>{const b=[lo];[...rs].sort((p,q)=>p-q).forEach(r=>b.push(r-HW,r+HW));b.push(hi);const o=[];for(let i=0;i<b.length;i+=2)o.push([b[i],b[i+1]]);return o};
+const slabM=lam(0x8e8c86),grass=lam(0x5d8748);
+const BL=[],SG=[],SC0=[],TR=[],CR=[],LP=[],LH=[];
+const facade=[0xd9ccb0,0xe6e2d8,0xa9aaa5,0xc8a89a,0x9fb2be,0x8d7a69,0xcfc6b8,0xb7b39f];
+const signC=[0xd92b2b,0xf2c200,0x1f5fbf,0xf5f5f0,0x2c9c5a,0xe86a1a];
+const scoC=[0xe8e8e8,0x2a2a2a,0xc0392b,0x2d6cdf,0x9aa0a6,0xf0d000];
+bnd(RX,X0,X1).forEach(([x0,x1])=>bnd(RZ,Z0,Z1).forEach(([z0,z1])=>{
+  part(scene,slabM,[(x0+x1)/2,.075,(z0+z1)/2],[x1-x0,.15,z1-z0]);
+  const park=x0===-152&&z0===-312;
+  if(park){part(scene,grass,[(x0+x1)/2,.16,(z0+z1)/2],[x1-x0-8,.02,z1-z0-8]);
+    for(let x=x0+12;x<x1-8;x+=13)for(let z=z0+12;z<z1-8;z+=13)if(rnd()<.6){TR.push([x,1.6,z,.22,3.2,.22]);const s=1.4+rnd();CR.push([x,4+s*.6,z,s*1.2,s,s*1.2,pick([0x3f7a3a,0x4d8a3c,0x356b33])])}}
+  const E=[{al:'x',c:z0,i:1,a0:x0+4,a1:x1-4},{al:'x',c:z1,i:-1,a0:x0+4,a1:x1-4},{al:'z',c:x0,i:1,a0:z0+22,a1:z1-22},{al:'z',c:x1,i:-1,a0:z0+22,a1:z1-22}];
+  const P2=(al,a,p)=>al==='x'?[a,p]:[p,a];
+  E.forEach(e=>{
+    const ry=e.al==='x'?0:PI/2;
+    for(let a=e.a0+6;a<e.a1;a+=14+rnd()*6){ if(rnd()<.6){const[x,z]=P2(e.al,a,e.c+e.i*.9);TR.push([x,1.6,z,.18,3.2,.18]);const s=1.1+rnd()*.7;CR.push([x,3.6+s*.5,z,s*1.2,s,s*1.2,pick([0x3f7a3a,0x4d8a3c,0x356b33])])}}
+    for(let a=e.a0+2;a<e.a1;a+=32){const[x,z]=P2(e.al,a,e.c+e.i*.45);LP.push([x,3.5,z,.08,7,.08]);const[hx,hz]=P2(e.al,a,e.c-e.i*.6);LH.push([hx,6.95,hz,e.al==='x'?.5:2.1,.18,e.al==='x'?2.1:.5])}
+    if(park)return;
+    let p=e.a0;
+    while(p<e.a1-5){
+      const w=Math.min(8+rnd()*9,e.a1-p),d=10+rnd()*8,fl=rnd()<.75?3+Math.floor(rnd()*5):8+Math.floor(rnd()*14),h=fl*3.2+.5;
+      const[x,z]=P2(e.al,p+w/2,e.c+e.i*(4+d/2));
+      BL.push([x,.15+h/2,z,e.al==='x'?w:d,h,e.al==='x'?d:w,pick(facade)]);
+      if(fl>=3&&rnd()<.75){const sh=2.4+rnd()*2.2;const[gx,gz]=P2(e.al,p+1+rnd()*(w-2),e.c+e.i*3.4);SG.push([gx,.15+3.7+sh/2,gz,e.al==='x'?.22:1.1,sh,e.al==='x'?1.1:.22,pick(signC)])}
+      if(rnd()<.35){const n=3+Math.floor(rnd()*6),c=pick(scoC);for(let k=0;k<n&&p+.6+k*.8<p+w;k++){const[ox,oz]=P2(e.al,p+.6+k*.8,e.c+e.i*2.3);SC0.push([ox,.63,oz,e.al==='x'?.5:1.7,.95,e.al==='x'?1.7:.5,k%3?pick(scoC):c])}}
+      p+=w+(rnd()<.12?3:0);
+    }
+  });
+}));
+const BU={uSun:{value:new THREE.Vector3(-40,100,30).normalize()},uSunC:{value:new THREE.Color(0xffffff)},uAmb:{value:.6},uDif:{value:.85},uGlow:{value:0},uFog:{value:new THREE.Color(0x9cc8ea)},uNear:{value:90},uFar:{value:560}};
+const bgeo=new THREE.BoxGeometry(1,1,1);
+const bcol=new Float32Array(BL.length*3);const tc=new THREE.Color();
+BL.forEach((b,i)=>{tc.setHex(b[6]);bcol[i*3]=tc.r;bcol[i*3+1]=tc.g;bcol[i*3+2]=tc.b});
+bgeo.setAttribute('aCol',new THREE.InstancedBufferAttribute(bcol,3));
+const bmat=new THREE.ShaderMaterial({uniforms:BU,side:DS,
+vertexShader:`attribute vec3 aCol;varying vec3 vW;varying vec3 vN;varying vec3 vC;varying float vD;
+void main(){mat4 m=modelMatrix;
+#ifdef USE_INSTANCING
+m=m*instanceMatrix;
+#endif
+vec4 w=m*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(m)*normal);vC=aCol;vec4 mv=viewMatrix*w;vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
+fragmentShader:`uniform vec3 uSun;uniform vec3 uSunC;uniform vec3 uFog;uniform float uAmb;uniform float uDif;uniform float uGlow;uniform float uNear;uniform float uFar;
+varying vec3 vW;varying vec3 vN;varying vec3 vC;varying float vD;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){vec3 n=normalize(vN);vec3 L=uSunC*uDif*max(dot(n,uSun),0.)+vec3(uAmb);vec3 col=vC*L;float e=0.;
+if(abs(n.y)<.5){float u=abs(n.x)>.5?vW.z:vW.x;float fx=fract(u/3.4),fy=fract(vW.y/3.2);vec2 cl=vec2(floor(u/3.4),floor(vW.y/3.2));
+ if(vW.y>3.6){float wn=step(.18,fx)*step(fx,.82)*step(.3,fy)*step(fy,.78);col=mix(col,vec3(.13,.16,.2)*(uAmb+uDif*.5)+vec3(.04),wn);e=wn*step(.62,h(cl+floor(vW.xz/37.)))*uGlow*.55;}
+ else{float sh=step(.06,fx)*step(fx,.94)*step(fy,.82)*step(.5,vW.y);col=mix(col,vec3(.32,.32,.34)*L,sh);e=sh*uGlow*.45;}}
+col+=e*vec3(1.,.78,.45);gl_FragColor=vec4(mix(col,uFog,smoothstep(uNear,uFar,vD)),1.);}`});
+inst(bgeo,bmat,BL.map(b=>b.slice(0,6)));
+inst(BOX,lam(0xffffff),SG);inst(BOX,lam(0xffffff),SC0);
+inst(CYL,lam(0x5a4632),TR);inst(new THREE.IcosahedronGeometry(1,0),lam(0xffffff,{flatShading:true}),CR);
+inst(CYL,lam(0x55595e),LP);
+const lampM=bas(0xbfc4c8);inst(BOX,lampM,LH);
+
+// traffic signal at (0,0), facing northbound riders
+const lr=bas(0x3a0d0a),ly=bas(0x3a2a05),lg=bas(0x06301a);
+{const g=new THREE.Group(),pm=lam(0x4b5056);part(g,pm,[9.4,3.1,10],[.16,6.2,.16],CYL);part(g,pm,[6.4,6.1,10],[6,.14,.14]);part(g,lam(0x1c1f22),[4.6,5.6,10],[2.2,.8,.5]);
+ const sp=new THREE.SphereGeometry(.24,12,8);[[lr,3.9],[ly,4.6],[lg,5.3]].forEach(([m,x])=>part(g,m,[x,5.6,10.27],[1,1,1],sp));scene.add(g)}
+function setLight(s){lr.color.setHex(s==='r'?0xff2a1a:0x3a0d0a);ly.color.setHex(s==='y'?0xffb000:0x3a2a05);lg.color.setHex(s==='g'?0x19e0a0:0x06301a)}
+
+// second signal on the far west corner, facing riders who wait heading west
+const er=bas(0x3a0d0a),ey=bas(0x3a2a05),eg=bas(0x06301a);
+{const g=new THREE.Group(),pm=lam(0x4b5056);part(g,pm,[-10.5,3.1,-10.5],[.16,6.2,.16],CYL);part(g,pm,[-10.5,6.1,-7.6],[.14,.14,6]);part(g,lam(0x1c1f22),[-10.5,5.6,-5],[.5,.8,2.2]);
+ const sp=new THREE.SphereGeometry(.24,12,8);[[er,-4.3],[ey,-5],[eg,-5.7]].forEach(([m,z])=>part(g,m,[-10.23,5.6,z],[1,1,1],sp));scene.add(g)}
+function setLight2(s){er.color.setHex(s==='r'?0xff2a1a:0x3a0d0a);ey.color.setHex(s==='y'?0xffb000:0x3a2a05);eg.color.setHex(s==='g'?0x19e0a0:0x06301a)}
+// two-stage left turn: waiting box + sign (shown only in that scenario)
+const tsG=new THREE.Group();scene.add(tsG);tsG.visible=false;
+{const c=document.createElement('canvas');c.width=256;c.height=317;const x=c.getContext('2d');
+ x.strokeStyle='#fff';x.lineWidth=12;x.strokeRect(8,8,240,301);x.fillStyle='#fff';x.font='900 92px "Noto Sans TC",sans-serif';x.textAlign='center';x.textBaseline='middle';
+ x.fillText('機車',128,108);x.fillText('待轉',128,214);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(4.2,5.2),lam(0xffffff,{map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+ m.rotation.x=-PI/2;m.position.set(5.7,.05,-3);tsG.add(m);
+ const d=document.createElement('canvas');d.width=256;d.height=200;const y=d.getContext('2d');
+ y.fillStyle='#1c4fa3';y.fillRect(0,0,256,200);y.strokeStyle='#fff';y.lineWidth=8;y.strokeRect(8,8,240,184);y.fillStyle='#fff';y.textAlign='center';y.textBaseline='middle';
+ y.font='900 54px "Noto Sans TC",sans-serif';y.fillText('機車',128,66);y.font='900 44px "Noto Sans TC",sans-serif';y.fillText('兩段左轉',128,140);
+ part(tsG,lam(0x4b5056),[9.6,1.5,42],[.08,3,.08],CYL);
+ const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.25),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(d),side:DS,fog:true}));sg.position.set(9.6,3.4,42.05);tsG.add(sg);
+ part(tsG,lam(0x4b5056),[9.6,3.4,41.98],[1.62,1.27,.04]);}
+
+/* ---------- vehicles ---------- */
+const glass=lam(0x1d242b),tire=lam(0x141414),headM=bas(0xf3f0e0);
+let tailBase=0x6a1010;
+const WCYL=new THREE.CylinderGeometry(1,1,1,10),MG=new Map();
+function merged(key,parts){if(MG.has(key))return MG.get(key);const Pp=[],Nn=[],I=[];let o=0;const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),nm=new THREE.Matrix3(),v=new THREE.Vector3();
+  for(const[g,p,s,rz]of parts){m.compose(new THREE.Vector3(p[0],p[1],p[2]),q.setFromEuler(e.set(0,0,rz||0)),new THREE.Vector3(s[0],s[1],s[2]));nm.getNormalMatrix(m);
+    const pa=g.attributes.position,na=g.attributes.normal;for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(m);Pp.push(v.x,v.y,v.z);v.fromBufferAttribute(na,i).applyMatrix3(nm).normalize();Nn.push(v.x,v.y,v.z)}
+    for(let i=0;i<g.index.count;i++)I.push(g.index.getX(i)+o);o+=pa.count}
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(Pp,3));G.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));G.setIndex(I);G.computeBoundingSphere();MG.set(key,G);return G}
+function wheels(g,xw,zs,r){const l=[];zs.forEach(z=>[-1,1].forEach(s=>l.push([WCYL,[s*xw,r,z],[r,.26,r],PI/2])));g.add(new THREE.Mesh(merged('w'+xw+zs+r,l),tire))}
+function lights(g,hz,ty,hx,sx){const tail=bas(tailBase),sL=bas(0x4a3000),sR=bas(0x4a3000);
+  const k=[hz,ty,hx,sx].join(),M=(n,l,mat)=>g.add(new THREE.Mesh(merged(n+k,l),mat));
+  M('h',[-1,1].map(s=>[BOX,[s*hx,ty,hz],[.36,.16,.06]]),headM);M('t',[-1,1].map(s=>[BOX,[s*hx,ty,-hz],[.36,.18,.06]]),tail);
+  M('l',[hz,-hz].map(z=>[BOX,[sx,ty+.18,z],[.16,.12,.07]]),sL);M('r',[hz,-hz].map(z=>[BOX,[-sx,ty+.18,z],[.16,.12,.07]]),sR);
+  g.userData={tail,sL,sR}}
+function car(col){const g=new THREE.Group(),b=lam(col);
+  part(g,b,[0,.62,0],[1.8,.7,4.3]);part(g,glass,[0,1.2,-.15],[1.6,.55,2.2]);part(g,b,[0,1.5,-.15],[1.62,.06,2]);
+  wheels(g,.86,[-1.35,1.35],.33);lights(g,2.16,.72,.55,.78);return g}
+function van(col){const g=new THREE.Group(),b=lam(col);
+  part(g,b,[0,1.25,0],[1.9,1.9,4.9]);part(g,glass,[0,1.65,2.46],[1.7,.7,.05]);part(g,glass,[.96,1.65,1.3],[.03,.6,1.4]);part(g,glass,[-.96,1.65,1.3],[.03,.6,1.4]);
+  wheels(g,.9,[-1.6,1.6],.36);lights(g,2.46,.8,.6,.82);return g}
+function truck(){const g=new THREE.Group();
+  part(g,lam(0x2f6fb0),[0,1.6,4.4],[2.4,2.3,2.2]);part(g,glass,[0,2.1,5.52],[2.2,.9,.05]);
+  part(g,lam(0xd9d9d4),[0,2.2,-1.1],[2.5,3.1,8.6]);part(g,lam(0x333333),[0,.6,0],[1.2,.3,10.6]);
+  wheels(g,1.05,[4.2,-2.6,-3.9],.5);lights(g,5.52,.85,.75,1.05);return g}
+function ped(h,shirt){const g=new THREE.Group(),k=h/1.7;
+  part(g,lam(0x2b3550),[0,.42*k,0],[.32*k,.84*k,.22*k]);part(g,lam(shirt),[0,1.12*k,0],[.42*k,.6*k,.26*k]);
+  part(g,lam(0xe0b899),[0,1.55*k,0],[.24*k,.26*k,.24*k]);part(g,lam(0x1b1b1b),[0,1.71*k,0],[.26*k,.08*k,.26*k]);return g}
+
+/* ---------- paths & actors ---------- */
+function mkPath(pts){const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  return{len:c[c.length-1],at(s){s=clamp(s,0,this.len);let i=1;while(i<c.length-1&&c[i]<s)i++;const a=pts[i-1],b=pts[i],L=(c[i]-c[i-1])||1,t=(s-c[i-1])/L;
+    return{x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,dx:(b[0]-a[0])/L,dz:(b[1]-a[1])/L}},
+  near(x,z){let bs=0,bd=1e9;for(let s=0;s<=this.len;s+=.5){const p=this.at(s),d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;bs=s}}return bs}}}
+const arc=(cx,cz,r,a0,a1,n)=>Array.from({length:n+1},(_,i)=>{const a=a0+(a1-a0)*i/n;return[cx+r*Math.cos(a),cz+r*Math.sin(a)]});
+const actors=[];
+function actor(o){const a=Object.assign({s:0,v:0,vt:0,acc:2.5,dec:6,hl:2.15,hw:.9},o);scene.add(a.mesh);actors.push(a);place(a);return a}
+function place(a){
+  if(a.path){const p=a.path.at(a.s);
+    if(a.L){if(a.rx==null){a.rx=p.x-p.dx*a.L;a.rz=p.z-p.dz*a.L}
+      let ex=p.x-a.rx,ez=p.z-a.rz;const l=Math.hypot(ex,ez)||1;ex/=l;ez/=l;a.rx=p.x-ex*a.L;a.rz=p.z-ez*a.L;
+      a.dx=ex;a.dz=ez;a.x=(p.x+a.rx)/2;a.z=(p.z+a.rz)/2}
+    else{a.x=p.x;a.z=p.z;a.dx=p.dx;a.dz=p.dz}}
+  a.mesh.position.set(a.x,0,a.z);a.mesh.rotation.y=Math.atan2(a.dx,a.dz);
+  if(a.door)a.door.pv.rotation.y=-a.door.th}
+function upd(a,dt){if(!a.path)return;if(a.ctl)a.ctl(a,dt);
+  a.v=Math.max(0,a.v+clamp(a.vt-a.v,-a.dec*dt,a.acc*dt));a.s+=a.v*dt;
+  if(a.wrap&&a.s>a.path.len)a.s-=a.path.len;place(a)}
+const P={x:0,z:0,yaw:0,v:0,steer:0},IN={steer:0,thr:0,brk:0};
+// actor adjusts speed so it reaches the conflict point when the rider does
+let VAR=true;try{VAR=localStorage.getItem('trisim-var')!=='0'}catch(_){}
+const J=(a,b)=>VAR?a+Math.random()*(b-a):(a+b)/2, CHN=p=>VAR?Math.random()<p:true, RP=a=>VAR?a[Math.floor(Math.random()*a.length)]:a[0];
+const CARC=[0xf2f2f2,0xc0392b,0x2d3e50,0x7f8c8d,0x1e6fb8,0xd4ac0d,0x27313a,0x8e44ad];
+const meet=(cx,cz,vmin,vmax,commit,off)=>{let cs=null;off=off||0;return a=>{if(cs===null)cs=a.path.near(cx,cz);const rem=cs-a.s;
+  if(rem>commit){const eta=Math.max(.3,Math.hypot(P.x-cx,P.z-cz)/Math.max(P.v,1.5)+off);a.vt=clamp(rem/eta,vmin,vmax)}}};
+function parked(x,z,col,dz){return actor({mesh:car(col),x,z,dx:0,dz:dz||-1,label:'路邊停車'})}
+function withDoor(a,col){const pv=new THREE.Group();pv.position.set(.9,0,.9);part(pv,lam(col),[.03,.68,-.53],[.08,.62,1.05]);a.mesh.add(pv);a.door={pv,th:0};return a}
+
+/* ---------- scenarios ---------- */
+const SCN=[
+{id:'left',name:'直接左轉',tag:'路口・對向直行車',
+ brief:'綠燈，你在外側車道，前方路口要直接左轉。要先打左方向燈、在路口前 30 公尺換到內側車道。對向有一輛大貨車停著等左轉，擋住了它後面車道的視線。',
+ goal:'換到內側車道後在前方路口左轉，往西騎出 40 公尺。',start:[6,105,0,8],
+ tips:['直接左轉前，要在路口前 30 公尺先打方向燈、換到內側車道（右轉則要先換到外側車道）。','直接左轉的機車要讓對向直行車先行，這是路口最常見的機車事故型態。','對向大車擋住視線時，後面車道很可能有車衝出來，要停在路口中央確認後再轉。','路口設有「兩段式左轉」標誌，或道路有三個以上車道時，就要兩段式左轉。'],
+ setup(S){const t=actor({mesh:truck(),x:-2,z:-20,dx:0,dz:1,hl:5.5,hw:1.25,label:'大貨車'});t.blink='L';
+  const c=actor({mesh:car(RP(CARC)),path:mkPath([[-6,-130],[-6,240]]),v:11,vt:11,acc:3,dec:4,label:'對向直行車'});c.ctl=meet(-6,-3,6,17,18,J(-.6,.5));S.haz=c;S.c=c},
+ haz:S=>Math.hypot(S.c.x+6,S.c.z+3)<45,done:p=>p.x<-40&&Math.abs(p.z)<HW},
+{id:'inner',name:'大型車內輪差',tag:'路口・右轉大貨車',
+ brief:'紅燈即將轉綠。內側車道有一輛打右轉方向燈的大貨車，你從它的右側往前騎。',
+ goal:'直行通過路口，往北騎出 30 公尺。',start:[6,52,0,6],
+ tips:['大型車右轉時，後輪的軌跡比前輪更靠內側（內輪差），會掃過右側的機車。','不要停在或騎進大型車的右側，那裡是駕駛看不到的盲區。','看到大車打右轉方向燈，就在它後方等它轉完再走。'],
+ setup(S){setLight('r');const pts=[[2,16],...arc(16,16,14,PI,1.5*PI,24).slice(1),[240,2]];
+  const t=actor({mesh:truck(),path:mkPath(pts),L:8,hl:5.5,hw:1.25,acc:1.2,dec:3,label:'右轉大貨車'});t.blink='R';S.haz=t;S.t1=t},
+ tick(S){if(S.gz==null){S.gz=J(32,41);S.tv=J(4,5.5)}if(!S.go&&P.z<S.gz){S.go=1;setLight('g');S.t1.vt=S.tv;S.hazT=S.t}if(S.go&&S.t1.s>24)S.t1.vt=9},
+ done:p=>p.z<-30&&Math.abs(p.x)<HW},
+{id:'door',name:'路邊開車門',tag:'路段・停放車輛',
+ brief:'外側路邊停滿了車，你貼著停放車輛往前騎。其中一輛車裡還有人。',
+ goal:'往北騎到下一個路口前（約 130 公尺）。',start:[5,150,0,7],
+ tips:['騎過路邊停車時，至少保持一個車門寬（約 1 公尺）的距離。','注意車內有沒有人、煞車燈是不是亮著、車輪有沒有轉向，這些都是要開門或起步的徵兆。','在台灣，開門前應先用遠側的手開門（荷蘭式開門），並回頭確認來車。'],
+ setup(S){const dz=RP([104,116,92,80]),dc=RP(CARC);S.dz=dz;S.dd=J(10,16);S.ds=J(1.3,2.1);[128,116,104,92,80,62,48].filter(z=>z!==dz).forEach(z=>parked(7.1,z,RP(CARC)));
+  const d=withDoor(parked(7.1,dz,dc),dc);d.label='突然打開的車門';S.haz=d;S.dc=d},
+ tick(S,dt){if(!S.op&&P.z<S.dz+S.dd&&P.z>S.dz){S.op=1;S.hazT=S.t}if(S.op&&S.dc.door.th<1.1){S.dc.door.th=Math.min(1.1,S.dc.door.th+dt*S.ds);place(S.dc)}},
+ done:p=>p.z<20},
+{id:'ped',name:'車後竄出行人',tag:'路段・視線死角',
+ brief:'路邊停著一輛廂型車，車頭前方剛好是一個看不到的死角。',
+ goal:'往北騎到下一個路口前（約 120 公尺）。',start:[5,-20,0,8],
+ tips:['經過停放的大型車輛、公車時要減速，並和車身保持距離，隨時準備煞車。','車輛之間的空隙、公車前方，常有行人或孩童突然走出來。','時速 40 公里時，從看到危險到停下來大約需要 18 公尺。'],
+ setup(S){const vz=Math.round(J(-96,-70)),pz=vz-3.4;S.pz=pz;S.pd=J(22,31);actor({mesh:van(RP([0xe7e5df,0xd0d4d8,0x34495e])),x:7.1,z:vz,dx:0,dz:-1,hl:2.45,hw:.95,label:'廂型車'});[vz+20,vz-20,vz-33].forEach(z=>parked(7.1,z,RP(CARC)));
+  const p=actor({mesh:ped(J(1.05,1.3),RP([0xe8412c,0xf2c200,0x2d6cdf])),path:mkPath([[9.4,pz],[-9,pz]]),hl:.22,hw:.22,acc:6,dec:6,label:'行人'});S.haz=p;S.p=p},
+ tick(S){if(!S.go&&P.z<S.pz+S.pd){S.go=1;S.p.ctl=meet(5,S.pz,1,2.6,.5,J(-.3,.3))}},
+ haz:S=>S.p.x<8.1,done:p=>p.z<-140},
+{id:'right',name:'無號誌路口右方來車',tag:'路口・建築物遮蔽',
+ brief:'前方是沒有紅綠燈的路口，地上有「慢」字。右側的建築物擋住了橫向道路的視線。',
+ goal:'直行通過路口，往北騎出 40 公尺。',start:[6,-60,0,8],
+ tips:['無號誌路口要減速，必要時停車確認左右來車。','支線道讓幹線道、少線道讓多線道；車道數相同時，左方車讓右方車。','建築物或停放車輛擋住視線時，要慢慢把車頭探出去看，不要直接衝過去。'],
+ setup(S){slow.visible=true;const c=actor({mesh:car(RP([0xc0392b,...CARC])),path:mkPath([[150,-162],[-240,-162]]),s:J(20,40),v:9,vt:9,acc:3,dec:4,label:'右方來車'});c.ctl=meet(6,-162,5,15,18,J(-.6,.5));S.haz=c;S.c=c},
+ haz:S=>Math.hypot(S.c.x-6,S.c.z+162)<40,done:p=>p.z<-200&&Math.abs(p.x)<HW},
+{id:'brake',horn:false,name:'前車突然急煞',tag:'路段・跟車距離',
+ brief:'你跟在一輛轎車後面，以時速約 40 公里前進。',
+ goal:'往北騎過兩個路口（約 280 公尺）。',start:[6,215,0,11],
+ tips:['跟車至少保持 3 秒的距離：前車經過某個標的後，你要數 3 秒才經過同一點。','雨天或夜間，跟車距離要再加長。','不要緊貼在前車正後方，稍微偏一側可以看到更前面的路況。'],
+ setup(S){const c=actor({mesh:car(RP([0x34495e,...CARC])),path:mkPath([[6,260],[6,-400]]),s:70,v:11,vt:11,acc:2,dec:J(6.5,9),label:'急煞的前車'});S.haz=c;S.c=c;S.bz=J(40,120);S.bw=J(1.5,3.5)},
+ tick(S,dt){const c=S.c;if(!S.br&&c.z<S.bz){S.br=1;c.vt=0;S.hazT=S.t;c.mesh.userData.tail.color.setHex(0xff2a2a)}
+  if(S.br===1&&c.v<.05){S.br=2;S.w=0}if(S.br===2&&(S.w+=dt)>S.bw){S.br=3;c.vt=11;c.mesh.userData.tail.color.setHex(tailBase)}},
+ done:p=>p.z<-60},
+{id:'oncoming',name:'對向車搶先左轉',tag:'路口・你直行',
+ brief:'你直行通過路口。對向有一輛轎車打著左轉燈，看起來想搶在你前面轉彎。',
+ goal:'直行通過路口，往北騎出 40 公尺。',start:[6,-60,0,9],
+ tips:['依法對向左轉車要讓直行車，但被撞的還是你，防禦駕駛最重要。','接近路口時鬆油門、手放煞車上，注意對向車輪有沒有開始轉動。','黃燈不要加速搶過路口。'],
+ setup(S){const pts=[[-2,-300],[-2,-170],...arc(10,-170,12,PI,PI/2,14).slice(1),[240,-158]];
+  const c=actor({mesh:car(RP([0xd4ac0d,...CARC])),path:mkPath(pts),v:12,vt:12,acc:3,dec:4,label:'對向左轉車'});c.blink='L';c.ctl=meet(6,-159,5,15,16,J(-.6,.5));S.haz=c;S.c=c},
+ haz:S=>Math.hypot(S.c.x-6,S.c.z+159)<40,done:p=>p.z<-200&&Math.abs(p.x)<HW},
+{id:'twostage',name:'兩段式左轉',tag:'路口・機車待轉區',
+ brief:'這個路口有「機車兩段左轉」標誌，不能直接左轉。先直行進入路口右前方的「機車待轉」白框停好，等橫向號誌轉綠燈再往西走。待轉區不大，進框前要先減速。',
+ goal:'用兩段式左轉往西騎出 40 公尺。',start:[6,70,0,8],
+ tips:['看到「機車兩段左轉」標誌，或道路有三個以上車道時，機車就要兩段式左轉。','綠燈時先直行，到右前方的待轉區停好，盡量讓車頭朝向要去的方向，不要超出白框。','等橫向道路轉綠燈才可以走；起步前再看一次右方，可能有搶黃燈或闖紅燈的車。'],
+ setup(S){tsG.visible=true;S.ns='g';setLight2('r');const cs=[0xf2f2f2,0x2d3e50,0xb03a2e,0x7f8c8d,0x1e6fb8];
+  const stop=(cz,dir)=>a=>{const b=dir>0?cz-a.z:a.z-cz;if(b>40)a.go=0;
+    if(S.ns!=='g'&&!a.go&&b>-.5&&b<40){if(S.ns==='y'&&b<a.v*a.v/10)a.go=1;else{a.vt=clamp((b-1)*.8,0,a.cr);return}}a.vt=a.cr};
+  [[[[-2,-400],[-2,240]],[300,362,430,520],-16.1,1],[[[2,240],[2,-400]],[150,215,300],16.1,-1]].forEach(([pts,ss,cz,dir])=>{const pa=mkPath(pts);
+    ss.forEach(s=>{const v=10+rnd()*2;actor({mesh:car(pick(cs)),path:pa,s,v,vt:v,cr:v,wrap:true,acc:2.5,dec:6,ctl:stop(cz,dir),label:'路口車流'})})})},
+ tick(S){if(S.state!=='run')return;
+  const inBox=P.x>3.6&&P.x<7.8&&P.z>-5.6&&P.z<-.4;
+  if(!S.boxed&&inBox&&P.v<.5){S.boxed=1;S.tb=S.t;toast('已停在待轉區，等橫向綠燈','info')}
+  if(!S.boxed&&P.x<-1&&Math.abs(P.z)<HW){finish('rule','直接左轉（這個路口規定兩段式左轉）');return}
+  if(S.boxed){const e=S.t-S.tb;
+   if(S.w1==null){S.w1=J(3,6);S.run=CHN(.7)}
+   if(S.ns==='g'&&e>S.w1){S.ns='y';setLight('y')}
+   if(S.ns==='y'&&e>S.w1+2.5){S.ns='r';setLight('r');if(S.run)
+     S.haz=actor({mesh:car(RP([0xd35400,0xc0392b,0x27313a])),path:mkPath([[-6,-400],[-6,240]]),s:340,v:15,vt:15,acc:3,dec:4,label:'闖紅燈的車',
+      ctl:a=>{if(!S.ew)a.vt=clamp((396-a.s)/(Math.max(.1,S.tb+S.w1+4-S.t)+2.2),8,17);else{const rem=396-a.s;if(rem>6){const d=Math.hypot(P.x+6,P.z+4.6),eta=P.v<3?Math.sqrt(2*d/3):d/P.v;a.vt=clamp(rem/eta,10,18)}}}})}
+   if(S.ns==='r'&&!S.ew&&e>S.w1+4){S.ew=1;setLight2('g');toast('橫向綠燈','info')}
+   if(!S.ew&&!inBox){finish('rule','待轉時闖紅燈（橫向還沒綠燈就離開待轉區）');return}}},
+ haz:S=>S.haz&&Math.hypot(S.haz.x+6,S.haz.z+4.6)<50,done:(p,S)=>p.x<-40&&Math.abs(p.z)<HW&&S.boxed},
+{id:'free',name:'自由騎乘',tag:'練習操控',
+ brief:'整個街區隨你騎，內側車道和對向車道都有車流。先熟悉油門、煞車和轉向。',
+ goal:'沒有目標，騎上人行道或撞到車才會結束。',start:[6,220,0,0],
+ tips:['機車在外側車道靠右行駛，不要騎在內側快車道。','轉彎前先減速，轉彎時不要再加油門。','試試看在不同天候下，從時速 40 公里煞停需要多長的距離。'],
+ setup(){const cs=[0xf2f2f2,0x2d3e50,0xb03a2e,0x7f8c8d,0x1e6fb8,0xd4ac0d];
+  [[2,[[2,240],[2,-400]],[30,150,300,470]],[-2,[[-2,-400],[-2,240]],[60,260,450]],[-6,[[-6,-400],[-6,240]],[180,520]]].forEach(([,pts,ss])=>{const pa=mkPath(pts);ss.forEach(s=>{const v=10+rnd()*3;actor({mesh:car(pick(cs)),path:pa,s,v,vt:v,wrap:true,label:'車流'})})})},
+ done:null}
+];
+
+/* ---------- environments ---------- */
+const ENV={
+ day:{name:'晴天白天',sky:0x9cc8ea,fog:[90,560],hemi:.7,sun:.85,sunC:0xffffff,glow:0,head:0,lamp:0xbfc4c8,tail:0x6a1010,grip:1},
+ dusk:{name:'黃昏',sky:0xe7a07a,fog:[60,420],hemi:.45,sun:.55,sunC:0xffb27a,glow:.35,head:.9,lamp:0xffd27a,tail:0x9a1414,grip:1},
+ night:{name:'夜間',sky:0x0a0f1c,fog:[18,170],hemi:.1,sun:.03,sunC:0x8899bb,glow:1,head:3,lamp:0xffd27a,tail:0xb81818,grip:1},
+ rain:{name:'雨天',sky:0x7c858e,fog:[8,115],hemi:.55,sun:.18,sunC:0xdde4ea,glow:.15,head:1.2,lamp:0xe8e2c8,tail:0x9a1414,grip:.6,rain:1}
+};
+
+/* ---------- rider rig ---------- */
+const rig=new THREE.Object3D();scene.add(rig);
+const cams=[0,1,2].map(()=>{const c=new THREE.PerspectiveCamera(36,16/9,.1,1400);c.position.y=1.42;rig.add(c);return c});
+const mirs=[-1,1].map(s=>{const c=new THREE.PerspectiveCamera(30,1.4,.1,500);c.position.set(.4*s,1.3,.1);c.rotation.y=PI+.18*s;rig.add(c);return c});
+part(rig,lam(0x23262a),[0,1.14,-.95],[.62,.1,.32]);const sgM={L:bas(0x0d2a18),R:bas(0x0d2a18)};part(rig,sgM.L,[-.22,1.2,-1.05],[.07,.03,.05]);part(rig,sgM.R,[.22,1.2,-1.05],[.07,.03,.05]);part(rig,lam(0x23262a),[0,1.05,-.85],[.8,.06,.08]);
+const head=new THREE.SpotLight(0xfff2d0,0,110,.42,.5,1);head.position.set(0,1.1,-.4);const ht=new THREE.Object3D();ht.position.set(0,0,-30);rig.add(head,ht);head.target=ht;
+const RN=1800,rp=new Float32Array(RN*6);
+for(let i=0;i<RN;i++){const x=Math.random()*60-30,y=Math.random()*22,z=Math.random()*60-30;rp.set([x,y,z,x,y+.45,z],i*6)}
+const rgeo=new THREE.BufferGeometry();rgeo.setAttribute('position',new THREE.BufferAttribute(rp,3));
+const rain=new THREE.LineSegments(rgeo,new THREE.LineBasicMaterial({color:0xb4c2d0,transparent:true,opacity:.5}));rain.frustumCulled=false;scene.add(rain);
+
+let ENVK='day',sky=0x9cc8ea;
+function applyEnv(){const e=ENV[ENVK];sky=e.sky;
+  scene.fog.color.setHex(e.sky);scene.fog.near=e.fog[0];scene.fog.far=e.fog[1];
+  hemi.intensity=e.hemi;sun.intensity=e.sun;sun.color.setHex(e.sunC);
+  BU.uFog.value.setHex(e.sky);BU.uNear.value=e.fog[0];BU.uFar.value=e.fog[1];BU.uAmb.value=e.hemi*.85;BU.uDif.value=e.sun;BU.uGlow.value=e.glow;BU.uSunC.value.setHex(e.sunC);
+  head.intensity=e.head;lampM.color.setHex(e.lamp);rain.visible=!!e.rain;tailBase=e.tail;
+  actors.forEach(a=>{const u=a.mesh.userData;if(u.tail&&!(S&&S.br===1&&a===S.c))u.tail.color.setHex(tailBase)});
+  document.querySelectorAll('#envs button').forEach(b=>b.classList.toggle('on',b.dataset.k===ENVK))}
+
+/* ---------- layout ---------- */
+let VP={},CW=0,CH=0;
+function layout(){if(typeof XR!=='undefined'&&XR.on)return;
+  const fs=document.fullscreenElement===stage;const W=fs?innerWidth:stage.clientWidth;
+  let mode=$('lay').value;if(mode==='auto')mode=W>=1000?'tri':'stack';if(fs)mode='tri';
+  const H=fs?innerHeight:Math.round(mode==='tri'?W/3*9/16:W*9/16+W/2*9/16);
+  CW=W;CH=H;R.setSize(W,H);
+  const g=6;
+  if(mode==='tri'){const w=(W-2*g)/3;VP={L:{x:0,y:0,w,h:H},C:{x:w+g,y:0,w,h:H},R:{x:2*(w+g),y:0,w,h:H}}}
+  else{const ch=Math.round(W*9/16),bw=(W-g)/2;VP={C:{x:0,y:0,w:W,h:ch},L:{x:0,y:ch+g,w:bw,h:H-ch-g},R:{x:bw+g,y:ch+g,w:bw,h:H-ch-g}}}
+  const c=VP.C,hud=$('hud'),to=$('toast'),nv=$('nav'),bg=$('big');hud.style.left=c.x+c.w/2+'px';hud.style.top=c.y+c.h-10+'px';nv.style.left=c.x+c.w/2+'px';nv.style.top=c.y+10+'px';to.style.left=c.x+c.w/2+'px';to.style.top=c.y+52+'px';bg.style.left=c.x+c.w/2+'px';bg.style.top=c.y+c.h*.42+'px';const fl=$('flag');fl.style.left=c.x+c.w/2+'px';fl.style.top=c.y+c.h*.3+'px';
+  applyCams()}
+function applyCams(){const hf=+$('fov').value*PI/180,ang=+$('ang').value*PI/180;
+  $('fovO').textContent=$('fov').value+'°';$('angO').textContent=$('ang').value+'°';
+  [VP.L,VP.C,VP.R].forEach((v,i)=>{if(!v)return;const c=cams[i];c.aspect=v.w/v.h;c.fov=2*Math.atan(Math.tan(hf/2)/c.aspect)*180/PI;c.updateProjectionMatrix();c.userData.b=[ang,0,-ang][i];c.rotation.y=c.userData.b+hd});
+  mirs.forEach((c,i)=>{const v=i?VP.R:VP.L;if(!v)return;c.aspect=(v.w*.32)/(v.h*.28);c.updateProjectionMatrix();c.projectionMatrix.elements[0]*=-1;c.projectionMatrixInverse.copy(c.projectionMatrix).invert()})}
+function view(v,clr){const y=CH-v.y-v.h;R.setViewport(v.x,y,v.w,v.h);R.setScissor(v.x,y,v.w,v.h);R.setClearColor(clr);R.clear()}
+function render(){
+  R.setScissorTest(false);R.setClearColor(0x050607);R.clear();R.setScissorTest(true);
+  [VP.L,VP.C,VP.R].forEach((v,i)=>{view(v,sky);R.render(scene,cams[i])});
+  if($('mir').checked)[VP.L,VP.R].forEach((v,i)=>{const w=v.w*.32,h=v.h*.28,x=i?v.x+v.w*.05:v.x+v.w*.63,y=v.y+v.h*.07;
+    view({x:x-4,y:y-4,w:w+8,h:h+8},0x1b1d20);view({x,y,w,h},sky);R.render(scene,mirs[i])})}
+
+/* ---------- input ---------- */
+const K={},T={};let ks=0,gpA=false,gpX=false,gpL=false,gpR=false,hd=0,lk=0;
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,select,textarea'))return;
+  K[e.code]=1;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  if(e.repeat)return;if(e.code==='Enter'){e.preventDefault();go()}if(e.code==='KeyR')restart();if(e.code==='KeyN')next();if(e.code==='KeyP'||e.code==='Escape')pause();if(e.code==='KeyH')spot();if(e.code==='KeyZ')setSig('L');if(e.code==='KeyC')setSig('R');if(e.code==='KeyM')mute()});
+addEventListener('keyup',e=>{K[e.code]=0});
+addEventListener('blur',()=>{for(const k in K)K[k]=0});
+document.querySelectorAll('#touch .sgb').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setSig(b.dataset.g)}));
+document.querySelector('#touch .hz').addEventListener('pointerdown',e=>{e.preventDefault();spot()});
+cv.addEventListener('pointerdown',()=>spot());
+document.querySelectorAll('#touch button[data-t]').forEach(b=>{const k=b.dataset.t;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();T[k]=1;try{b.setPointerCapture(e.pointerId)}catch(_){}});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>{T[k]=0}))});
+function readInput(dt){
+  const l=K.ArrowLeft||K.KeyA||T.l,r=K.ArrowRight||K.KeyD||T.r,tg=(l?1:0)-(r?1:0);
+  ks+=clamp(tg-ks,-(tg?3:5)*dt,(tg?3:5)*dt);
+  let st=ks,thr=(K.ArrowUp||K.KeyW||T.g)?1:0,brk=(K.ArrowDown||K.KeyS||K.Space||T.b)?1:0;
+  const gps=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[];const gp=gps[0];
+  if(gp){const ax=gp.axes[0]||0,ay=gp.axes[1]||0;if(Math.abs(ax)>.08)st=-ax;
+    const rt=gp.buttons[7]?gp.buttons[7].value:0,lt=gp.buttons[6]?gp.buttons[6].value:0;
+    thr=Math.max(thr,rt,ay<-.1?-ay:0);brk=Math.max(brk,lt,ay>.1?ay:0);
+    const a=!!(gp.buttons[0]&&gp.buttons[0].pressed);if(a&&!gpA)go();gpA=a;const x2=!!(gp.buttons[2]&&gp.buttons[2].pressed);if(x2&&!gpX)spot();gpX=x2;const dl=!!(gp.buttons[14]&&gp.buttons[14].pressed),dr=!!(gp.buttons[15]&&gp.buttons[15].pressed);if(dl&&!gpL)setSig('L');if(dr&&!gpR)setSig('R');gpL=dl;gpR=dr;
+    if(gp.buttons[4]&&gp.buttons[4].pressed)lk=1;if(gp.buttons[5]&&gp.buttons[5].pressed)lk=-1}
+  IN.steer=clamp(st,-1,1);IN.thr=thr;IN.brk=brk;
+  if(K.KeyQ)lk=1;if(K.KeyE)lk=-1;hd+=clamp(lk*.95-hd,-4*dt,4*dt);lk=0}
+
+/* ---------- game ---------- */
+let SC=0,S=null;const LOG=[];
+function load(i){
+  SC=i;actors.forEach(a=>scene.remove(a.mesh));actors.length=0;setLight('g');setLight2('r');slow.visible=false;tsG.visible=false;
+  const d=SCN[i];S={d,t:0,state:'ready',minD:1e9,hazT:null,brakeT:null,vmax:0,over:0,rec:[],rt:0,shake:0};rpStop();$('big').textContent='';
+  Object.assign(P,{x:d.start[0],z:d.start[1],yaw:d.start[2],v:d.start[3]?d.start[3]+J(-1,1):0,steer:0});S.spots=[];S.sg={odo:0,side:null,onT:0,onO:0,tr:null,lane:null,ev:[],lastEnd:-99,cf:0};ks=0;
+  d.setup(S);applyEnv();syncRig();
+  document.querySelectorAll('.sc').forEach((b,k)=>b.classList.toggle('on',k===i));card()}
+function go(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  audioInit();if(S.state==='end')load(SC);if(S.state==='ready'){S.state='count';S.cd=3;beep(520);card()}}
+function pause(){if(S.state==='run'){S.state='pause';$('big').textContent='暫停';card()}else if(S.state==='pause'){S.state='run';$('big').textContent='';card()}}
+function restart(){load(SC)}
+function next(){load((SC+1)%SCN.length)}
+const onRoad=(x,z)=>RX.some(r=>Math.abs(x-r)<HW-.3&&z>Z0&&z<Z1)||RZ.some(r=>Math.abs(z-r)<HW-.3&&x>X0&&x<X1);
+function obb(px,pz,a){const rx=px-a.x,rz=pz-a.z,al=rx*a.dx+rz*a.dz,sd=rx*a.dz-rz*a.dx;return Math.hypot(Math.max(Math.abs(al)-a.hl,0),Math.max(Math.abs(sd)-a.hw,0))}
+function seg(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1],t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz),0,1);return Math.hypot(px-a[0]-vx*t,pz-a[1]-vz*t)}
+function dist(a,x,z){let d=obb(x,z,a);
+  if(a.door&&a.door.th>.05){const th=a.door.th,r=Math.atan2(a.dx,a.dz),c=Math.cos(r),s=Math.sin(r);
+    const w=(lx,lz)=>[a.x+lx*c+lz*s,a.z-lx*s+lz*c];d=Math.min(d,seg(x,z,w(.9,.9),w(.9+1.05*Math.sin(th),.9-1.05*Math.cos(th)))-.06)}
+  return d}
+function step(dt){
+  S.t+=dt;const e=ENV[ENVK];
+  const ms=.6/(1+P.v/4.2);P.steer+=clamp(IN.steer*ms-P.steer,-2*dt,2*dt);
+  const a=IN.thr*3.4*(1-P.v/16.7)-IN.brk*7*e.grip-.05*P.v-(P.v>.1?.25:0);
+  P.v=Math.max(0,P.v+a*dt);P.yaw+=P.v*Math.tan(P.steer)/1.35*dt;
+  P.x-=Math.sin(P.yaw)*P.v*dt;P.z-=Math.cos(P.yaw)*P.v*dt;S.vmax=Math.max(S.vmax,P.v);sigUpd(dt);
+  if(S.d.tick)S.d.tick(S,dt);if(S.state!=='run')return;
+  actors.forEach(x=>upd(x,dt));
+  if(S.hazT==null&&S.d.haz&&S.d.haz(S))S.hazT=S.t;
+  if(S.hazT!=null&&S.brakeT==null&&IN.brk>.3)S.brakeT=S.t;
+  if(P.v*3.6>52)S.over+=dt;
+  if(S.haz&&S.haz.path&&S.d.horn!==false){const h=S.haz,dh=Math.hypot(h.x-P.x,h.z-P.z);if(!S.honk&&h.v>3&&dh<15&&dh<(S.ldh||1e9)){S.honk=1;horn()}S.ldh=dh}
+  if((S.rt+=dt)>=.1){S.rt=0;rec()}
+  const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
+  for(const x of actors){const d=Math.min(dist(x,P.x+fx*.55,P.z+fz*.55),dist(x,P.x-fx*.55,P.z-fz*.55))-.38;
+    if(x===S.haz)S.minD=Math.min(S.minD,Math.max(0,d));if(d<=0){finish('crash',x.label);return}}
+  if(!onRoad(P.x,P.z)){finish('curb');return}
+  if(S.d.done&&S.d.done(P,S)){finish('ok');return}
+  if(S.d.done&&S.t>75)finish('time')}
+const RES={ok:'安全通過',crash:'發生碰撞',curb:'騎上人行道',time:'逾時未完成',rule:'違規'};
+function spot(){if(!S||S.state!=='run'||!S.d.done)return;const l=S.spots[S.spots.length-1];if(l!=null&&S.t-l<.3)return;S.spots.push(S.t);tone(1250,'sine',.08,0,.09);
+  const f=$('flag');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
+function perc(){const h=S.hazT,sp=S.spots;if(!S.d.done)return null;const fa=h==null?sp.length:sp.filter(t=>t<h-1).length;
+  if(h==null)return{t:null,pts:null,fa};const v=sp.find(t=>t>=h-1);if(fa>=4)return{t:v==null?null:Math.max(0,v-h),pts:0,fa,spam:1};
+  if(v==null)return{t:null,pts:0,fa};const t=Math.max(0,v-h);return{t,pts:t<=.8?5:t<=1.5?4:t<=2.5?3:t<=3.5?2:t<=5?1:0,fa}}
+/* ---------- turn signals: toggle + maneuver detection ---------- */
+function setSig(sd){if(!S||S.state==='end')return;const G=S.sg;if(G.side===sd){G.side=null}else{G.side=sd;G.onT=S.t;G.onO=G.odo}tone(G.side?1500:900,'square',.03,0,.05)}
+const SN={L:'左',R:'右'};
+function sigEv(type,side,grade,msg){const G=S.sg;G.ev.push({t:S.t,type,side,grade,msg});
+  if(grade==='ok')toast('✓ '+msg,'info');else toast(msg,'bad')}
+function sgGrade(side,sn,minO,minT){if(!sn||!sn.side)return'none';if(sn.side!==side)return'wrong';return sn.o>=minO||sn.t>=minT?'ok':'late'}
+function sgMsg(kind,side,g){const w=SN[side]+(kind==='turn'?'轉':'切換車道');
+  return g==='ok'?w+'有打方向燈':g==='late'?w+'方向燈太晚打'+(kind==='turn'?'（應在 30 公尺或 3 秒前）':'（應提早 1 秒以上）'):g==='wrong'?w+'卻打了'+(side==='L'?'右':'左')+'方向燈':w+'沒打方向燈'}
+function laneInfo(){const yy=((P.yaw%PI)+PI)%PI;
+  for(const r of RX)if(Math.abs(P.x-r)<HW&&RZ.every(z=>Math.abs(P.z-z)>9)&&(yy<.45||yy>PI-.45))return{id:'x'+r,off:P.x-r,ax:'x'};
+  for(const r of RZ)if(Math.abs(P.z-r)<HW&&RX.every(x=>Math.abs(P.x-x)>9)&&Math.abs(yy-PI/2)<.45)return{id:'z'+r,off:P.z-r,ax:'z'};return null}
+function sigUpd(dt){const G=S.sg;G.odo+=P.v*dt;
+  const sn=()=>G.side?{side:G.side,o:G.odo-G.onO,t:S.t-G.onT}:null;
+  // turns: accumulate heading change while the rider is steering
+  const yr=P.v*Math.tan(P.steer)/1.35;
+  if(!G.tr){if(Math.abs(yr)>.15&&P.v>.4)G.tr={y0:P.yaw,sn:null,lp:null,on:0,calm:0,box:!!S.boxed}}
+  else{G.tr.calm=Math.abs(yr)<.06?G.tr.calm+dt:0;
+    // snapshot signal + lane at the moment the heading has really started to change
+    if(!G.tr.on&&G.tr.calm>.3){G.tr=null}
+    else if(!G.tr.on&&Math.abs(P.yaw-G.tr.y0)>.45){G.tr.on=1;G.tr.sn=sn();G.tr.lp=G.last&&G.odo-G.last.o<45?Object.assign({},G.last):null;G.tr.box=!!S.boxed}
+    if(G.tr&&G.tr.calm>.6){const d=P.yaw-G.tr.y0;if(Math.abs(d)>.9){const sd=d>0?'L':'R',g=sgGrade(sd,G.tr.sn,30,3);sigEv('turn',sd,g,sgMsg('turn',sd,g));G.lastEnd=S.t;
+      const lp=G.tr.lp;if(lp&&!G.tr.box){const inner=lp.i===1||lp.i===2,need=sd==='L'?inner:!inner,w=sd==='L'?'內側':'外側',gg=!need?'none':lp.d>=30?'ok':'late';
+        sigEv('lanepos',sd,gg,gg==='ok'?SN[sd]+'轉前有先換到'+w+'車道':gg==='late'?'太晚換到'+w+'車道（應在路口前 30 公尺換好）':'從'+(sd==='L'?'外側':'內側')+'車道直接'+SN[sd]+'轉（應先換到'+w+'車道）')}}G.tr=null}}
+  // lane changes and crossing the double yellow line, on straight road segments only
+  const li=laneInfo();
+  if(!li){G.lane=null}
+  else{const i=clamp(Math.floor((li.off+8)/4),0,3);
+    if(!G.lane||G.lane.id!==li.id){G.lane={id:li.id,i,sn:null,o0:G.odo}}
+    else if(i!==G.lane.i){const b=i>G.lane.i?-8+4*i:-8+4*(i+1);
+      if(Math.abs(li.off-b)>=.35){const up=i>G.lane.i,s=li.ax==='x'?(Math.cos(P.yaw)>0?1:-1):(Math.sin(P.yaw)>0?-1:1),sd=(up?1:-1)*s>0?'R':'L';
+        if((G.lane.i===1&&i===2)||(G.lane.i===2&&i===1))sigEv('center',sd,'bad','跨越雙黃線');
+        else{const g=sgGrade(sd,G.lane.sn||sn(),10,1);sigEv('lane',sd,g,sgMsg('lane',sd,g))}
+        G.lane.i=i;G.lane.sn=null;G.lane.o0=G.odo}}
+    else if(Math.abs(li.off-(-8+4*i+2))>1.2&&!G.lane.sn)G.lane.sn=sn();
+    if(Math.abs(li.off-(-8+4*i+2))<=1.2)G.lane.sn=null;
+    G.last={i:G.lane.i,d:G.odo-G.lane.o0,o:G.odo}}
+  // signal left on after the manoeuvre, or for a long time without one
+  if(G.side&&!G.cf&&((G.lastEnd>G.onT&&S.t-G.lastEnd>6)||S.t-G.onT>25)){G.cf=1;sigEv('cancel',G.side,'bad','方向燈忘記關')}
+  if(!G.side)G.cf=0}
+function sgSum(){const ev=S.sg.ev,m=ev.filter(e=>e.type==='turn'||e.type==='lane'||e.type==='lanepos'),ok=m.filter(e=>e.grade==='ok').length;
+  return{ev,m:m.length,ok,clean:ev.every(e=>e.grade==='ok')}}
+function rec(){S.rec.push({t:S.t,sg:S.sg.side,p:[P.x,P.z,P.yaw],a:actors.map(a=>[a.x,a.z,a.dx,a.dz,a.hl,a.hw,a===S.haz?1:0,a.door?a.door.th:0])})}
+function finish(k,what){rec();S.state='end';S.res=k;S.what=what;if(k==='crash'){P.v=0;S.shake=.5;crashSnd();const f=$('fx');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
+  const hz=S.haz&&S.minD<1e8;S.sgs=sgSum();S.ck=k==='ok'?[1,!hz||S.minD>=2.5?1:0,S.over<1&&S.sgs.clean?1:0]:[0,0,0];S.stars=S.d.done?S.ck.reduce((a,b)=>a+b,0):null;
+  if(S.stars!=null&&S.stars>(BEST[S.d.id]||0)){BEST[S.d.id]=S.stars;S.newBest=1;try{localStorage.setItem('trisim-best',JSON.stringify(BEST))}catch(_){}stars()}
+  const near=k==='ok'&&hz&&S.minD<1.5;S.near=near;S.pc=perc();
+  toast(k==='ok'?(near?'驚險通過！':'安全通過'):k==='crash'?'碰撞！':RES[k],k==='ok'?'ok':'bad');chime(k==='ok');
+  const rt=S.hazT==null?'—':S.brakeT!=null?(S.brakeT-S.hazT).toFixed(2)+' 秒':'未煞車';
+  LOG.push({n:LOG.length+1,sc:S.d.name,env:ENV[ENVK].name,res:k==='rule'?'違規：'+what:RES[k]+(what&&k==='crash'?'（'+what+'）':''),pt:S.pc?(S.pc.t!=null?S.pc.t.toFixed(2)+' 秒':S.pc.pts===0?'沒察覺':'—'):'—',ps:S.pc&&S.pc.pts!=null?S.pc.pts+' / 5':'—',sg:S.sgs.m?S.sgs.ok+' / '+S.sgs.m+' 正確'+(S.sgs.ev.length>S.sgs.m?'，另有違規':''):S.sgs.ev.length?'有違規':'—',ok:k==='ok',st:S.stars==null?'—':'★'.repeat(S.stars)+'☆'.repeat(3-S.stars),rt,md:S.haz&&S.minD<1e8?S.minD.toFixed(1)+' 公尺':'—',vm:Math.round(S.vmax*3.6)+' km/h'});
+  log();card()}
+let tt=0;function toast(t,c){const el=$('toast');el.textContent=t;el.className='on '+c;clearTimeout(tt);tt=setTimeout(()=>el.className=c,1600)}
+function syncRig(){let ox=0,oz=0;if(S&&S.shake>0&&!RM&&!XR.on){ox=(Math.random()-.5)*S.shake*.6;oz=(Math.random()-.5)*S.shake*.6}
+  rig.position.set(P.x+ox,0,P.z+oz);rig.rotation.y=P.yaw;rain.position.set(P.x,0,P.z);cams.forEach(c=>c.rotation.y=(c.userData.b||0)+hd)}
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const sStr=n=>'★'.repeat(n)+'<s class="dim">'+'★'.repeat(3-n)+'</s>';
+/* ---------- navigation hint ---------- */
+const NAV={
+ left:()=>P.z>12&&P.x>4&&P.yaw<.5?['← 先打左方向燈，換到內側車道',P.z-9]:P.x>-2&&P.yaw<.8?['↰ 前方路口左轉',Math.hypot(P.x,P.z)]:['↑ 往西騎',P.x+40],
+ inner:()=>['↑ 直行通過路口',P.z+30],door:()=>['↑ 沿路直行',P.z-20],ped:()=>['↑ 沿路直行',P.z+140],
+ right:()=>['↑ 直行通過路口',P.z+200],brake:()=>['↑ 跟著前車直行',P.z+60],oncoming:()=>['↑ 直行通過路口',P.z+200],
+ twostage:S=>!S.boxed?['↑ 直行進入右前方待轉區',Math.hypot(P.x-5.7,P.z+3)]:!S.ew?['■ 在待轉區等橫向綠燈',null]:['↰ 左轉往西',P.x+40],
+ free:()=>['自由騎乘',null]};
+function nav(){const el=$('nav');if(S.state!=='run'&&S.state!=='pause'){el.textContent='';return}
+  const n=(NAV[S.d.id]||(()=>['',null]))(S);el.innerHTML=esc(n[0])+(n[1]!=null?`<i>${Math.max(0,Math.round(n[1]))} m</i>`:'')}
+/* ---------- audio ---------- */
+let AC=null,EN=null,MUTE=false;try{MUTE=localStorage.getItem('trisim-mute')==='1'}catch(_){}
+function audioInit(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();
+  const g=AC.createGain();g.gain.value=0;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=500;
+  const o1=AC.createOscillator(),o2=AC.createOscillator();o1.type='sawtooth';o2.type='square';o1.connect(f);o2.connect(f);f.connect(g);g.connect(AC.destination);o1.start();o2.start();
+  const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),ch=nb.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;
+  const ns=AC.createBufferSource();ns.buffer=nb;ns.loop=true;const nf=AC.createBiquadFilter();nf.type='highpass';nf.frequency.value=1400;const ng=AC.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(AC.destination);ns.start();
+  EN={o1,o2,g,f,ng,nb}}catch(_){AC=null}}
+function audioTick(){if(!EN)return;const t=AC.currentTime,on=!MUTE&&(S.state==='run'||S.state==='count'),fr=36+P.v*7+IN.thr*16;
+  EN.o1.frequency.setTargetAtTime(fr,t,.06);EN.o2.frequency.setTargetAtTime(fr/2,t,.06);EN.f.frequency.setTargetAtTime(350+P.v*45+IN.thr*350,t,.1);
+  EN.g.gain.setTargetAtTime(on?.03+IN.thr*.03:0,t,.08);EN.ng.gain.setTargetAtTime(!MUTE&&rain.visible?.05:0,t,.3)}
+function tone(f,type,v,t0,d){if(!AC||MUTE)return;const t=AC.currentTime+t0,g=AC.createGain(),o=AC.createOscillator();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.setValueAtTime(v,t+d-.06);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02)}
+function beep(f){tone(f,'sine',.12,0,.16)}
+function horn(){tone(392,'square',.05,0,.65);tone(494,'square',.05,0,.65)}
+function chime(ok){(ok?[660,880]:[330,247]).forEach((f,i)=>tone(f,'triangle',.12,i*.16,.22))}
+function crashSnd(){if(!AC||MUTE||!EN)return;const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=EN.nb;f.type='lowpass';f.frequency.value=900;
+  g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.7);s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+.75)}
+function mute(){MUTE=!MUTE;try{localStorage.setItem('trisim-mute',MUTE?'1':'0')}catch(_){}toast(MUTE?'音效關閉':'音效開啟','info');card()}
+/* ---------- stars & progress ---------- */
+let BEST={};try{BEST=JSON.parse(localStorage.getItem('trisim-best')||'{}')||{}}catch(_){BEST={}}
+function stars(){const sc=SCN.filter(d=>d.done);let tot=0;
+  document.querySelectorAll('.sc').forEach((b,i)=>{const d=SCN[i],el=b.querySelector('.st');if(!d.done||!el)return;const n=BEST[d.id]||0;tot+=n;el.innerHTML=sStr(n)});
+  $('tot').textContent=`已獲得 ${tot} / ${sc.length*3} ★`}
+/* ---------- replay (top-down reconstruction) ---------- */
+let rpOn=false,rpT=0,rpL=0;
+function rpStop(){rpOn=false}
+function rpPlay(from){if(!S.rec.length)return;rpT=from!=null?from:(rpT>=S.rec[S.rec.length-1].t-.05?0:rpT);rpOn=true;rpL=performance.now();
+  const b=$('rpP');if(b)b.textContent='暫停';requestAnimationFrame(rpLoop)}
+function rpLoop(now){if(!rpOn)return;rpT+=(now-rpL)/1000;rpL=now;const end=S.rec[S.rec.length-1].t;if(rpT>=end){rpT=end;rpOn=false;const b=$('rpP');if(b)b.textContent='播放'}
+  drawRP();if(rpOn)requestAnimationFrame(rpLoop)}
+function drawRP(){const c=$('rp');if(!c||!S.rec.length)return;const F=S.rec;let i=0;while(i<F.length-1&&F[i+1].t<=rpT)i++;const f=F[i];
+  const sl=$('rpS');if(sl){sl.max=F.length-1;sl.value=i}const tl=$('rpTm');if(tl)tl.textContent=f.t.toFixed(1)+' 秒';
+  const W=c.clientWidth,H=Math.round(W*.62),dp=devicePixelRatio||1;if(c.width!==Math.round(W*dp)){c.width=Math.round(W*dp);c.height=Math.round(H*dp);c.style.height=H+'px'}
+  const x=c.getContext('2d');x.setTransform(dp,0,0,dp,0,0);
+  let cx=f.p[0],cz=f.p[1];const hz=f.a.find(a=>a[6]);if(hz&&Math.hypot(hz[0]-cx,hz[1]-cz)<30){cx=(cx+hz[0])/2;cz=(cz+hz[1])/2}
+  const k=W/60,X=v=>(v-cx)*k+W/2,Z=v=>(v-cz)*k+H/2;
+  x.fillStyle='#596052';x.fillRect(0,0,W,H);x.fillStyle='#3a3d41';
+  RX.forEach(r=>x.fillRect(X(r-HW),0,HW*2*k,H));RZ.forEach(r=>x.fillRect(0,Z(r+HW),W,HW*2*k));
+  x.lineWidth=Math.max(1,.15*k);x.strokeStyle='#f2c200';x.setLineDash([]);x.beginPath();RX.forEach(r=>{x.moveTo(X(r),0);x.lineTo(X(r),H)});RZ.forEach(r=>{x.moveTo(0,Z(r));x.lineTo(W,Z(r))});x.stroke();
+  x.strokeStyle='rgba(255,255,255,.6)';x.setLineDash([4*k,6*k]);x.beginPath();RX.forEach(r=>[-4,4].forEach(o=>{x.moveTo(X(r+o),0);x.lineTo(X(r+o),H)}));RZ.forEach(r=>[-4,4].forEach(o=>{x.moveTo(0,Z(r+o));x.lineTo(W,Z(r+o))}));x.stroke();x.setLineDash([]);
+  RX.forEach(r=>RZ.forEach(z=>{x.fillStyle='#3a3d41';x.fillRect(X(r-HW),Z(z-HW),HW*2*k,HW*2*k)}));
+  if(S.d.id==='twostage'){x.strokeStyle='#fff';x.lineWidth=2;x.strokeRect(X(3.6),Z(-5.6),4.2*k,5.2*k)}
+  const tr=(n,col,w)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();for(let j=0;j<=n;j++){const q=F[j].p;j?x.lineTo(X(q[0]),Z(q[1])):x.moveTo(X(q[0]),Z(q[1]))}x.stroke()};
+  tr(F.length-1,'rgba(245,196,0,.25)',2);tr(i,'#f5c400',3);
+  const box=(px,pz,ang,hl,hw,col)=>{x.save();x.translate(X(px),Z(pz));x.rotate(ang);x.fillStyle=col;x.fillRect(-hl*k,-hw*k,hl*2*k,hw*2*k);x.fillStyle='rgba(255,255,255,.85)';x.fillRect(hl*k-2,-hw*k,2,hw*2*k);x.restore()};
+  f.a.forEach(a=>{box(a[0],a[1],Math.atan2(a[3],a[2]),a[4],a[5],a[6]?'#ff5a43':'#c9ced4');
+    if(a[7]>.05){const r=Math.atan2(a[2],a[3]),c=Math.cos(r),sn=Math.sin(r),w=(lx,lz)=>[a[0]+lx*c+lz*sn,a[1]-lx*sn+lz*c],h=w(.9,.9),t=w(.9+1.05*Math.sin(a[7]),.9-1.05*Math.cos(a[7]));
+      x.strokeStyle='#ff5a43';x.lineWidth=Math.max(2,.15*k);x.beginPath();x.moveTo(X(h[0]),Z(h[1]));x.lineTo(X(t[0]),Z(t[1]));x.stroke()}});
+  box(f.p[0],f.p[1],Math.atan2(-Math.cos(f.p[2]),-Math.sin(f.p[2])),.9,.38,'#f5c400');
+  if(f.sg&&Math.floor(f.t*3)%2===0){x.fillStyle='#19e07a';x.font='700 16px sans-serif';x.fillText(f.sg==='L'?'◀':'▶',X(f.p[0])+(f.sg==='L'?-22:10),Z(f.p[1])+5)}
+  if(hz){x.fillStyle='#fff';x.font='700 13px "Noto Sans TC",sans-serif';x.fillText(S.haz?S.haz.label:'',X(hz[0])+8,Z(hz[1])-8)}
+  if(i===F.length-1&&S.res==='crash'){x.strokeStyle='#ff5a43';x.lineWidth=3;const a=X(f.p[0]),b=Z(f.p[1]);x.beginPath();x.moveTo(a-9,b-9);x.lineTo(a+9,b+9);x.moveTo(a+9,b-9);x.lineTo(a-9,b+9);x.stroke()}
+  const T1=F[F.length-1].t||1,ty=H-14,tx=v=>12+(W-24)*v/T1;x.fillStyle='rgba(10,12,14,.75)';x.fillRect(0,H-26,W,26);x.fillStyle='#555b62';x.fillRect(12,ty-1,W-24,2);
+  if(S.hazT!=null){x.fillStyle='#ff5a43';x.fillRect(tx(S.hazT)-1.5,ty-9,3,18)}x.fillStyle='#f5c400';(S.spots||[]).forEach(t=>x.fillRect(tx(t)-1,ty-7,2,14));
+  x.fillStyle='#fff';x.beginPath();x.arc(tx(f.t),ty,4,0,7);x.fill();
+  x.fillStyle='rgba(10,12,14,.7)';x.fillRect(8,8,92,24);x.fillStyle='#fff';x.font='13px "Noto Sans TC",sans-serif';x.fillText('北 ↑　'+f.t.toFixed(1)+' 秒',14,25)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function card(){const d=S.d;let h='<div>';
+  if(S.state==='end'){const ok=S.res==='ok',L=LOG[LOG.length-1],ck=S.ck;
+    h+=`<div class="deb"><div><div class="tag">${esc(d.name)}・${esc(ENV[ENVK].name)}</div><p class="res ${ok?'ok':'bad'}">${esc(L.res)}${S.near?'（驚險）':''}</p>
+    ${S.stars!=null?`<div class="stars">${sStr(S.stars)}</div>${S.newBest?'<p class="goal">新的最佳紀錄！</p>':''}
+    <ul class="ck"><li class="${ck[0]?'':'no'}">安全抵達目標</li><li class="${ck[1]?'':'no'}">與危險物保持 2.5 公尺以上</li><li class="${ck[2]?'':'no'}">全程守法：不超速、方向燈正確、不跨越雙黃線</li></ul>`:''}
+    <b>方向燈與車道</b>${S.sgs.ev.length?`<ul class="sgl">${S.sgs.ev.map(e=>`<li class="${e.grade==='ok'?'ok':'bad'}"><i>${e.t.toFixed(1)} 秒</i>${esc(e.msg)}</li>`).join('')}</ul>`:'<p class="note">這次沒有轉彎或變換車道。</p>'}
+    ${S.pc?`<div class="perc"><b>危險察覺 ${S.pc.pts==null?'—':S.pc.pts+' / 5 分'}</b><span>${S.pc.pts==null?'這次沒有出現危險'+(S.pc.fa?`，但你按了 ${S.pc.fa} 次察覺`:'，你也沒有亂按，很好')+'。':S.pc.spam?`太早或亂按了 ${S.pc.fa} 次，這次不計分。`:S.pc.t==null?'危險出現後沒有按察覺。':`危險出現後 ${S.pc.t.toFixed(2)} 秒按下察覺`+(S.pc.fa?`（另有 ${S.pc.fa} 次太早按）`:'')+'。'}</span></div>`:''}
+    <div class="stats"><div><b>${L.rt}</b><span>危險出現到按煞車</span></div><div><b>${L.md}</b><span>與危險物最近距離</span></div><div><b>${L.vm}</b><span>最高時速</span></div><div><b>${S.t.toFixed(1)} 秒</b><span>騎乘時間</span></div></div>
+    <b>這個情境要注意</b><ul class="tips">${d.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+    <div><b>事故重建（俯視回放）</b><canvas id="rp" aria-label="俯視回放：黃色是你，紅色是危險物"></canvas>
+    <div class="rpc"><button class="btn" id="rpP">播放</button><input type="range" id="rpS" min="0" max="1" value="0" aria-label="回放時間"><span id="rpTm"></span></div>
+    <p class="note">黃色是你，紅色是這個情境的危險物，灰色是其他車輛。下方時間軸：紅線是危險出現，黃線是你按「察覺」的時間。</p></div></div>`}
+  else{h+=`<div class="tag">${esc(d.tag)}</div><h3>${esc(d.name)}</h3><p>${esc(d.brief)}</p><p class="goal">目標：${esc(d.goal)}</p>`;
+    if(d.done)h+=`<p class="goal">最佳紀錄：<span style="color:var(--y)">${sStr(BEST[d.id]||0)}</span>　三顆星：安全抵達、保持 2.5 公尺以上、全程守法（不超速、方向燈正確）。</p><p class="goal">轉彎或變換車道前，按 <kbd>Z</kbd>（左）／<kbd>C</kbd>（右）打方向燈，再按一次關閉。</p><p class="goal">一發現危險就按 <kbd>H</kbd>、點一下畫面，或按搖桿 X 鈕，測你的<b>危險察覺</b>速度。</p>`;
+    if(S.state==='run')h+=`<p class="goal">騎乘中：<kbd>P</kbd> 暫停、<kbd>R</kbd> 重來、按住 <kbd>Q</kbd>/<kbd>E</kbd> 回頭看。</p>`;
+    if(S.state==='pause')h+=`<p class="goal">已暫停，按 <kbd>P</kbd> 繼續。</p>`}
+  h+='</div><div class="act">';
+  if(S.state==='ready')h+='<button class="btn p" id="bGo">開始騎乘</button>';
+  else if(S.state==='end')h+='<button class="btn p" id="bGo">再試一次</button><button class="btn" id="bNx">下一個情境</button>';
+  else h+=(S.state==='pause'?'<button class="btn p" id="bPa">繼續</button>':'<button class="btn" id="bPa">暫停</button>')+'<button class="btn" id="bRe">重來</button>';
+  if(XR.ok&&SC===0&&(S.state==='ready'||S.state==='end'))h+='<button class="btn" id="bVR">進入 VR</button>';
+  h+=`<button class="btn" id="bFs">全螢幕</button><button class="btn" id="bMu" aria-pressed="${!MUTE}">音效：${MUTE?'關':'開'}</button></div>`;
+  $('cardIn').innerHTML=h;$('cardIn').className='in'+(S.state==='end'?' end':'');
+  const on=(i,f)=>{const b=$(i);if(b)b.onclick=f};
+  on('bGo',go);on('bNx',()=>{next();go()});on('bRe',restart);on('bPa',pause);on('bMu',()=>{audioInit();mute()});on('bVR',xrEnter);
+  if(S.state==='end'&&S.rec.length){const F=S.rec;on('rpP',()=>{if(rpOn){rpOn=false;$('rpP').textContent='播放'}else rpPlay()});
+    $('rpS').oninput=e=>{rpOn=false;$('rpP').textContent='播放';rpT=F[+e.target.value].t;drawRP()};
+    requestAnimationFrame(()=>rpPlay(Math.max(0,F[F.length-1].t-6)))}
+  on('bFs',()=>{const p=stage.requestFullscreen?stage.requestFullscreen():null;if(p&&p.catch)p.catch(()=>toast('瀏覽器不允許全螢幕','bad'));if(document.activeElement)document.activeElement.blur()})}
+function log(){$('log').tBodies[0].innerHTML=LOG.slice().reverse().map(r=>`<tr><td>${r.n}</td><td>${esc(r.sc)}</td><td>${esc(r.env)}</td><td class="${r.ok?'ok':'bad'}">${esc(r.res)}</td><td>${r.st||'—'}</td><td>${r.pt||'—'}</td><td>${r.ps||'—'}</td><td>${esc(r.sg||'—')}</td><td>${r.rt}</td><td>${r.md}</td><td>${r.vm}</td></tr>`).join('')}
+$('copy').onclick=()=>{const csv=['編號,情境,天候,結果,星等,察覺時間,察覺分數,方向燈,反應時間,最近距離,最高時速',...LOG.map(r=>[r.n,r.sc,r.env,r.res,r.st||'',r.pt||'',r.ps||'',r.sg||'',r.rt,r.md,r.vm].join(','))].join('\n');
+  const b=$('copy');(navigator.clipboard?navigator.clipboard.writeText(csv):Promise.reject()).then(()=>b.textContent='已複製',()=>b.textContent='無法複製').finally(()=>setTimeout(()=>b.textContent='複製 CSV',1500))};
+addEventListener('claude:export',e=>e.detail.setRows('#log',LOG.map(r=>({'#':r.n,'情境':r.sc,'天候':r.env,'結果':r.res,'星等':r.st||'','察覺時間':r.pt||'','察覺分數':r.ps||'','方向燈':r.sg||'','反應時間':r.rt,'最近距離':r.md,'最高時速':r.vm}))));
+
+/* ---------- UI ---------- */
+$('list').innerHTML=SCN.map((d,i)=>`<button class="sc" data-i="${i}"><b>${i+1}. ${d.name}${d.done?'<span class="st"></span>':''}</b><span>${d.tag}</span></button>`).join('');
+document.querySelectorAll('.sc').forEach(b=>b.onclick=()=>{load(+b.dataset.i);stage.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
+$('envs').innerHTML=Object.entries(ENV).map(([k,e])=>`<button data-k="${k}">${e.name}</button>`).join('');
+document.querySelectorAll('#envs button').forEach(b=>b.onclick=()=>{ENVK=b.dataset.k;applyEnv();if(ENV[ENVK].grip<1)toast('路面濕滑，煞車距離變長','info')});
+['fov','ang'].forEach(i=>$(i).addEventListener('input',applyCams));$('lay').onchange=layout;
+$('var').checked=VAR;$('var').onchange=e=>{VAR=e.target.checked;try{localStorage.setItem('trisim-var',VAR?'1':'0')}catch(_){}if(S.state==='ready')load(SC)};
+$('rnd').onclick=()=>{const ids=SCN.map((d,i)=>i).filter(i=>SCN[i].done&&i!==SC),ks=Object.keys(ENV);ENVK=ks[Math.floor(Math.random()*ks.length)];load(ids[Math.floor(Math.random()*ids.length)]);
+  toast(SCN[SC].name+'・'+ENV[ENVK].name,'info');stage.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})};
+stars();new ResizeObserver(layout).observe(stage);document.addEventListener('fullscreenchange',layout);
+
+/* ---------- WebXR：Meta Quest VR（目前只開放情境 1） ---------- */
+const XR={ok:false,on:false,two:false,tun:true,fps:false,th:0,fo:0,tn:0,ls:'',et:0,rc:0,hv:-1,prev:{},fc:0,ft:0,fpsv:0,ha:0};
+try{XR.two=localStorage.getItem('trisim-vr2')==='1';XR.tun=localStorage.getItem('trisim-vrtun')!=='0'}catch(_){}
+R.xr.enabled=true;R.xr.setReferenceSpaceType('local');R.xr.setFramebufferScaleFactor(.9);
+const xrig=new THREE.Group();xrig.position.y=1.42;rig.add(xrig);
+const xcam=new THREE.PerspectiveCamera(70,1,.05,320);xrig.add(xcam);
+// scooter body the seated rider can see (VR only)
+const vrB=new THREE.Group();vrB.visible=false;rig.add(vrB);
+const bar=new THREE.Group();bar.position.set(0,1.0,-.62);vrB.add(bar);
+{const dk=lam(0x2a2d31),gm=lam(0x111111),cm=lam(0x8a9098),mg=lam(0x30404e);
+ part(bar,cm,[0,0,0],[.016,.62,.016],CYL).rotation.z=PI/2;[-1,1].forEach(s=>{part(bar,gm,[s*.29,0,0],[.022,.13,.022],CYL).rotation.z=PI/2;
+  const st=part(bar,cm,[s*.3,.12,.02],[.01,.26,.01],CYL);st.rotation.z=-s*.35;part(bar,mg,[s*.36,.25,.03],[.12,.07,.015]);part(bar,dk,[s*.36,.25,.042],[.13,.08,.01])});
+ part(bar,dk,[0,-.14,-.14],[.5,.32,.1]);part(bar,lam(0xe6e2d0),[0,-.2,-.2],[.2,.08,.02]);
+ part(vrB,dk,[0,.42,-.2],[.44,.06,.6]);part(vrB,dk,[0,.7,-.62],[.42,.5,.1])}
+// canvas-textured panels
+function panel(w,h,pw,ph){const c=document.createElement('canvas');c.width=pw;c.height=ph;const t=new THREE.CanvasTexture(c);t.anisotropy=4;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,fog:false}));m.renderOrder=10;m.visible=false;
+  return{m,c,x:c.getContext('2d'),t,pw,ph,btn:[],key:''}}
+const PM=panel(1.2,.83,1040,720);PM.m.position.set(0,1.53,-1.5);rig.add(PM.m);
+const PH=panel(.5,.2,500,200);PH.m.position.set(0,1.25,-.9);PH.m.rotation.x=-.3;rig.add(PH.m);
+const PG=panel(.8,.24,800,240);PG.m.position.set(0,1.58,-2.2);rig.add(PG.m);
+// comfort: fade-to-black shell around the head, tunnel vignette
+const fadeM=new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0,side:THREE.BackSide,fog:false,depthWrite:false});
+const fadeS=new THREE.Mesh(new THREE.SphereGeometry(2.4,16,10),fadeM);fadeS.renderOrder=9;fadeS.visible=false;xcam.add(fadeS);
+const tunM=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{s:{value:0}},
+  vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform float s;varying vec2 vU;void main(){float r=length(vU-.5)*2.;gl_FragColor=vec4(0.,0.,0.,smoothstep(1.-s,1.18-s,r));}'});
+const tunS=new THREE.Mesh(new THREE.PlaneGeometry(1,1),tunM);tunS.position.z=-.25;tunS.renderOrder=20;tunS.visible=false;xcam.add(tunS);
+// controllers: pointer ray + small body
+const ctl=[0,1].map(i=>{const c=R.xr.getController(i);xrig.add(c);
+  const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffd23c}));c.add(ln);
+  const bd=part(c,lam(0x2b2e33),[0,-.01,.05],[.04,.03,.1]);
+  // 徒手（手勢追蹤）時沒有手把外殼；有些瀏覽器的手勢不給按鍵狀態，改聽選取（捏合）事件
+  c.addEventListener('connected',e=>{const d=e.data;c.userData.src=d;c.userData.bare=!!d.hand||(d.profiles||[]).some(x=>x.includes('hand'));bd.visible=!c.userData.bare});
+  c.addEventListener('disconnected',()=>{c.userData.src=null;c.userData.pinch=false});
+  c.addEventListener('selectstart',()=>{c.userData.pinch=true;c.userData.sel=true});c.addEventListener('selectend',()=>{c.userData.pinch=false});
+  c.userData.ln=ln;return c});
+// 徒手模式：儀表兩側的方向燈按鈕，用手指碰一下
+const pokeM={L:bas(0x1d5a3a),R:bas(0x1d5a3a)},poke={L:part(rig,pokeM.L,[-.2,1.13,-.78],[.07,.03,.07]),R:part(rig,pokeM.R,[.2,1.13,-.78],[.07,.03,.07])};poke.L.visible=poke.R.visible=false;
+const ray=new THREE.Raycaster(),_v=new THREE.Vector3(),_q=new THREE.Quaternion(),_e=new THREE.Euler();
+function pulse(hand,s,ms){ctl.forEach(c=>{const src=c.userData.src;if(!src||!src.gamepad||(hand&&src.handedness!==hand))return;const h=src.gamepad.hapticActuators;try{if(h&&h[0])h[0].pulse(s,ms)}catch(_){}})}
+function recenter(){const p=xcam.position;_e.setFromQuaternion(xcam.quaternion,'YXZ');const y=_e.y;
+  xrig.rotation.y=-y;_v.copy(p).applyAxisAngle(new THREE.Vector3(0,1,0),-y);xrig.position.set(-_v.x,1.42-_v.y,-_v.z)}
+function xrSave(){try{localStorage.setItem('trisim-vr2',XR.two?'1':'0');localStorage.setItem('trisim-vrtun',XR.tun?'1':'0')}catch(_){}
+  const a=$('vr2'),b=$('vrtun');if(a)a.checked=XR.two;if(b)b.checked=XR.tun}
+async function xrEnter(){audioInit();if(!navigator.xr){toast('這個瀏覽器不支援 VR','bad');return}
+  if(SC!==0||S.state!=='ready')load(0);if(ENVK==='night'||ENVK==='rain'){ENVK='day';applyEnv();toast('VR 版目前只開放晴天與黃昏','info')}
+  let ss;try{ss=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']})}catch(e){toast(e&&e.name==='SecurityError'?'這個頁面不允許進入 VR，請改用獨立網頁版':'無法進入 VR：'+(e&&e.message||'裝置不支援'),'bad');return}
+  try{await R.xr.setSession(ss)}catch(e){toast('無法進入 VR','bad');try{ss.end()}catch(_){}return}
+  XR.on=true;XR.rc=1;XR.fo=0;XR.th=0;XR.ls='';PM.key=PH.key=PG.key='';
+  try{if(ss.updateTargetFrameRate&&ss.supportedFrameRates&&[...ss.supportedFrameRates].includes(72))ss.updateTargetFrameRate(72)}catch(_){}
+  try{const bl=ss.renderState.baseLayer;if(bl&&'fixedFoveation' in bl)bl.fixedFoveation=1}catch(_){}
+  R.autoClear=true;R.setScissorTest(false);vrB.visible=true;PH.m.visible=true;
+  const e=ENV[ENVK];scene.fog.far=BU.uFar.value=Math.min(e.fog[1],300);
+  ss.addEventListener('end',xrExit);card()}
+function xrExit(){if(!XR.on)return;XR.on=false;R.autoClear=false;vrB.visible=PM.m.visible=PH.m.visible=PG.m.visible=fadeS.visible=tunS.visible=false;
+  applyEnv();layout();if(S.state==='run'||S.state==='count')load(SC);else card()}
+function xrInput(dt){const H={};
+  const B={};for(const c of ctl){const s=c.userData.src;if(!s)continue;if(c.userData.bare)B[s.handedness]=c;else if(s.gamepad)H[s.handedness]={c,g:s.gamepad}}
+  XR.bare=!H.left&&!H.right&&!!(B.left||B.right);poke.L.visible=poke.R.visible=XR.bare;
+  if(XR.bare){// 徒手：雙手像握龍頭轉向，右手捏合＝油門，左手捏合＝煞車，手指碰儀表兩側＝方向燈
+    let st=0;if(B.left&&B.right){const a=B.left.position,b=B.right.position,ang=Math.atan2(-(b.z-a.z),b.x-a.x);XR.ha=ang;st=Math.abs(ang)<.05?0:clamp(ang/.45,-1,1)}
+    XR.th+=clamp((B.right&&B.right.userData.pinch?1:0)-XR.th,-4*dt,1.2*dt);
+    IN.steer=st;IN.thr=S.state==='run'?XR.th:0;IN.brk=B.left&&B.left.userData.pinch?1:0;
+    const w=new THREE.Vector3();for(const k of['L','R']){let near=false;for(const c of[B.left,B.right]){if(!c)continue;c.getWorldPosition(w);poke[k].worldToLocal(w);if(Math.abs(w.x)<1.3&&Math.abs(w.y)<3&&Math.abs(w.z)<1.3)near=true}
+      if(near&&!XR.prev['p'+k])setSig(k);XR.prev['p'+k]=near}
+    return}
+  const L=H.left&&H.left.g,G=H.right&&H.right.g,bv=(g,i)=>g&&g.buttons[i]?(g.buttons[i].value||(g.buttons[i].pressed?1:0)):0;
+  const edge=(h,g,i)=>{const k=h+i,p=!!(g&&g.buttons[i]&&g.buttons[i].pressed),r=p&&!XR.prev[k];XR.prev[k]=p;return r};
+  let st=0;
+  if(XR.two&&H.left&&H.right){const a=H.left.c.position,b=H.right.c.position,ang=Math.atan2(-(b.z-a.z),b.x-a.x);XR.ha=ang;st=Math.abs(ang)<.04?0:clamp(ang/.45,-1,1)}
+  else if(L){const ax=L.axes.length>3?L.axes[2]:L.axes[0]||0;st=Math.abs(ax)<.12?0:-ax}
+  XR.th+=clamp(bv(G,0)-XR.th,-4*dt,1.6*dt);
+  IN.steer=st;IN.thr=S.state==='run'?XR.th:0;IN.brk=Math.max(bv(L,0),bv(L,1),bv(G,1));
+  if(edge('l',L,4))setSig('L');if(edge('l',L,5))setSig('R');
+  if(edge('r',G,4)){spot();pulse('right',.3,40)}if(edge('r',G,5))recenter();
+  if(edge('r',G,3)&&(S.state==='run'||S.state==='pause'))pause();if(edge('l',L,3))XR.fps=!XR.fps;
+}
+// drawing helpers
+const FF='"Noto Sans TC",sans-serif';
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function wrapT(x,s,w){const o=[];let l='';for(const ch of s){if(l&&x.measureText(l+ch).width>w){o.push(l);l=ch}else l+=ch}if(l)o.push(l);return o}
+function txt(x,s,a,b,sz,col,wt){x.font=(wt||'')+' '+sz+'px '+FF;x.fillStyle=col;x.fillText(s,a,b)}
+function drawMain(){const P_=PM,x=P_.x,W=P_.pw,Hh=P_.ph,d=S.d,st=S.state;
+  const key=[st,XR.hv,XR.two,XR.tun,XR.bare,S.t,SC,ENVK].join('|');if(key===P_.key)return;P_.key=key;
+  x.clearRect(0,0,W,Hh);x.fillStyle='rgba(20,22,26,.92)';rr(x,0,0,W,Hh,28);x.fill();x.strokeStyle='#3a3f46';x.lineWidth=3;x.stroke();x.textBaseline='alphabetic';
+  const btns=[];let y;
+  if(st==='ready'){txt(x,d.tag+'・'+ENV[ENVK].name,40,64,26,'#f5c518');txt(x,d.name,40,120,46,'#fff','bold');
+    x.font='27px '+FF;y=172;wrapT(x,d.brief,960).slice(0,4).forEach(l=>{txt(x,l,40,y,27,'#d6dae0');y+=40});
+    x.font='27px '+FF;wrapT(x,'目標：'+d.goal,960).slice(0,2).forEach(l=>{txt(x,l,40,y+6,27,'#9fe3b5');y+=40});
+    y+=24;x.fillStyle='rgba(255,255,255,.06)';rr(x,30,y-34,980,XR.bare?194:150,14);x.fill();
+    ['右扳機＝油門　左扳機或握把鍵＝煞車　'+(XR.two?'雙手轉動龍頭＝轉向':'左搖桿＝轉向'),'X＝左方向燈　Y＝右方向燈（再按一次關閉）　A＝察覺危險','B＝重新校正正前方　按下右搖桿＝暫停　按下左搖桿＝幀數',XR.bare?'徒手：雙手轉龍頭，右手捏＝油門，左手捏＝煞車，碰儀表兩側＝方向燈':''].forEach(l=>{txt(x,l,48,y,24,'#aab2bd');y+=44});
+    txt(x,'最佳紀錄 '+'★'.repeat(BEST[d.id]||0)+'☆'.repeat(3-(BEST[d.id]||0)),40,y+18,26,'#f5c518');
+    btns.push(['開始騎乘','go',1],['雙手龍頭：'+(XR.two?'開':'關'),'two'],['隧道視野：'+(XR.tun?'開':'關'),'tun'],['離開 VR','exit'])}
+  else if(st==='pause'){txt(x,'已暫停',40,130,60,'#fff','bold');txt(x,'休息一下，準備好再繼續。覺得頭暈就先離開 VR。',40,200,28,'#d6dae0');
+    btns.push(['繼續','resume',1],['重來','restart'],['離開 VR','exit'])}
+  else if(st==='end'){const L=LOG[LOG.length-1],ok=S.res==='ok';txt(x,d.name+'・'+ENV[ENVK].name,40,60,26,'#f5c518');
+    txt(x,L.res+(S.near?'（驚險）':''),40,118,44,ok?'#5fd08a':'#ff6b5b','bold');
+    if(S.stars!=null){for(let i=0;i<3;i++)txt(x,'★',846+i*52,118,46,i<S.stars?'#f5c518':'#4a4f57','bold');
+      y=166;['安全抵達目標','與危險物保持 2.5 公尺以上','全程守法：不超速、方向燈正確、不跨越雙黃線'].forEach((l,i)=>{txt(x,(S.ck[i]?'✓ ':'✗ ')+l,40,y,25,S.ck[i]?'#d6dae0':'#ff8a7d');y+=36})}else y=166;
+    txt(x,'方向燈與車道',40,y+10,25,'#fff','bold');y+=46;const ev=S.sgs.ev;
+    if(!ev.length){txt(x,'這次沒有轉彎或變換車道。',40,y,23,'#aab2bd');y+=34}
+    ev.slice(-4).forEach(e=>{txt(x,e.t.toFixed(1)+' 秒　'+e.msg,40,y,23,e.grade==='ok'?'#9fe3b5':'#ff8a7d');y+=34});
+    if(S.pc)txt(x,'危險察覺 '+(S.pc.pts==null?'—':S.pc.pts+' / 5 分')+(S.pc.t!=null?'（'+S.pc.t.toFixed(2)+' 秒）':''),40,y+8,25,'#f5c518');
+    txt(x,'反應 '+L.rt+'　最近距離 '+L.md+'　最高時速 '+L.vm,40,y+50,25,'#d6dae0');
+    btns.push(['再試一次','go',1],['雙手龍頭：'+(XR.two?'開':'關'),'two'],['離開 VR','exit'])}
+  const bw=st==='ready'?[230,250,240,180]:[260,260,200],gap=20;let bx=40;P_.btn=[];
+  btns.forEach((b,i)=>{const w=bw[i],by=Hh-118,hv=XR.hv===i;x.fillStyle=b[2]?(hv?'#ffe066':'#f5c518'):(hv?'#4a5058':'#2e3339');rr(x,bx,by,w,80,16);x.fill();
+    x.font='bold 30px '+FF;x.fillStyle=b[2]?'#1a1a1a':'#fff';x.textAlign='center';x.fillText(b[0],bx+w/2,by+51);x.textAlign='left';P_.btn.push({x:bx,y:by,w,h:80,a:b[1]});bx+=w+gap});
+  P_.t.needsUpdate=true}
+function drawHUD(now){const kmh=Math.round(P.v*3.6),G=S.sg,bl=G&&G.side&&Math.floor(now/360)%2===0,n=(S.state==='run'||S.state==='pause')?(NAV[S.d.id]||(()=>['',null]))(S):['',null];
+  const ns=n[0]+(n[1]!=null?'　'+Math.max(0,Math.round(n[1]))+' m':''),fp=XR.fps?Math.round(XR.fpsv)+' fps':'';
+  const key=[kmh,G&&G.side,bl,ns,fp].join('|');if(key===PH.key)return;PH.key=key;const x=PH.x;
+  x.clearRect(0,0,500,200);x.fillStyle='rgba(12,14,16,.88)';rr(x,0,0,500,200,24);x.fill();
+  const ar=(s,cx)=>{const on=G&&G.side===s,c=on&&bl?'#19e07a':on?'#1d5a3a':'#2a3036';x.fillStyle=c;x.beginPath();x.moveTo(cx+(s==='L'?-26:26),58);x.lineTo(cx+(s==='L'?14:-14),30);x.lineTo(cx+(s==='L'?14:-14),86);x.closePath();x.fill()};
+  ar('L',50);ar('R',450);
+  x.textAlign='center';txt(x,String(kmh),215,98,84,kmh>52?'#ff6b5b':'#fff','bold');txt(x,'km/h',315,96,24,'#aab2bd');
+  x.beginPath();x.arc(380,58,28,0,7);x.fillStyle='#fff';x.fill();x.lineWidth=7;x.strokeStyle='#d7261e';x.stroke();txt(x,'50',380,68,26,'#111','bold');
+  txt(x,ns,250,160,28,'#f5c518');if(fp)txt(x,fp,250,192,20,'#9fe3b5');x.textAlign='left';PH.t.needsUpdate=true}
+function drawMsg(){const te=$('toast'),big=$('big').textContent,tOn=/^on/.test(te.className),s=big||(tOn?te.textContent:''),c=big?'big':te.className;
+  const key=s+'|'+c;if(key===PG.key)return;PG.key=key;PG.m.visible=!!s;if(!s)return;const x=PG.x;x.clearRect(0,0,800,240);
+  x.textAlign='center';if(big){txt(x,s,400,190,170,'#fff','bold')}
+  else{x.font='bold 44px '+FF;const w=Math.min(780,x.measureText(s).width+60);x.fillStyle=/bad/.test(c)?'rgba(150,30,24,.9)':/ok/.test(c)?'rgba(30,110,60,.9)':'rgba(20,22,26,.88)';rr(x,400-w/2,80,w,84,20);x.fill();
+    txt(x,s.length>18?s.slice(0,18)+'…':s,400,138,44,'#fff','bold')}x.textAlign='left';PG.t.needsUpdate=true}
+function uiAct(a){if(a==='go')go();else if(a==='resume')pause();else if(a==='restart'){restart()}
+  else if(a==='two'){XR.two=!XR.two;xrSave()}else if(a==='tun'){XR.tun=!XR.tun;xrSave()}
+  else if(a==='exit'){const s=R.xr.getSession();if(s)s.end()}tone(1100,'sine',.06,0,.06)}
+function xrFrame(dt,now){
+  // 等到追蹤到頭部才校正正前方
+  if(XR.rc&&xcam.position.lengthSq()>1e-6){XR.rc=0;recenter()}
+  if(S.state!==XR.ls){if(S.state==='end'){XR.et=now;if(S.res==='crash')pulse(null,1,300)}XR.ls=S.state}
+  const show=S.state==='ready'||S.state==='pause'||(S.state==='end'&&(S.res!=='crash'||now-XR.et>600));
+  PM.m.visible=show;PH.m.visible=!show;rig.updateMatrixWorld(true);
+  let hv=-1;
+  for(const c of ctl){const s=c.userData.src,ln=c.userData.ln;ln.visible=show&&!!s;if(!s||!show)continue;
+    ray.ray.origin.setFromMatrixPosition(c.matrixWorld);ray.ray.direction.set(0,0,-1).transformDirection(c.matrixWorld);
+    const h=ray.intersectObject(PM.m)[0];ln.scale.z=h?h.distance:1.5;if(!h)continue;
+    const px=h.uv.x*PM.pw,py=(1-h.uv.y)*PM.ph,i=PM.btn.findIndex(b=>px>=b.x&&px<=b.x+b.w&&py>=b.y&&py<=b.y+b.h);
+    if(i>=0){hv=i;if(c.userData.sel){c.userData.sel=false;uiAct(PM.btn[i].a);pulse(s.handedness,.4,30)}}}
+  ctl.forEach(c=>c.userData.sel=false);
+  XR.hv=hv;if(PM.m.visible)drawMain();drawHUD(now);drawMsg();
+  const ft=S.state==='end'?(S.res==='crash'&&now-XR.et<900?1:.6):S.state==='pause'?.4:0;
+  XR.fo+=clamp(ft-XR.fo,-1.5*dt,3*dt);fadeM.opacity=XR.fo;fadeS.visible=XR.fo>.01;
+  const yr=Math.abs(P.v*Math.tan(P.steer)/1.35),tt=XR.tun&&S.state==='run'?clamp(yr*.45+Math.max(0,P.v-9)*.03,0,.55):0;
+  XR.tn+=clamp(tt-XR.tn,-1*dt,1.5*dt);tunM.uniforms.s.value=XR.tn;tunS.visible=XR.tn>.02;
+  {const G=S.sg;['L','R'].forEach(k=>pokeM[k].color.setHex(G&&G.side===k?0x19e07a:0x1d5a3a))}
+  bar.rotation.y=XR.two||XR.bare?clamp(XR.ha,-.6,.6):P.steer*1.1;
+  R.setClearColor(sky);R.render(scene,xcam);
+  XR.fc++;if(now-XR.ft>500){XR.fpsv=XR.fc*1000/(now-XR.ft);XR.fc=0;XR.ft=now}}
+{const n=$('vrNote');if(n)n.textContent='要用 VR，請用 Meta Quest 瀏覽器開啟這個頁面（網址須為 HTTPS）。目前只有情境 1 支援 VR。';
+ $('vr2').checked=XR.two;$('vrtun').checked=XR.tun;$('vr2').onchange=e=>{XR.two=e.target.checked;xrSave()};$('vrtun').onchange=e=>{XR.tun=e.target.checked;xrSave()};
+ if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(v=>{XR.ok=!!v;if(v&&n)n.textContent='這個瀏覽器支援 VR：選情境 1，按「進入 VR」。如果被擋下，請改用獨立網頁版。';if(S)card()}).catch(()=>{})}
+
+let last=performance.now();
+function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now; // 頭戴裝置的時間偶爾會倒退
+  if(XR.on)xrInput(dt);else readInput(dt);if(S.state==='run')step(dt);
+  if(S.state==='count'){const p=Math.ceil(S.cd);S.cd-=dt;const q=Math.ceil(S.cd);if(q!==p&&q>0)beep(520);$('big').textContent=q>0?q:'';
+    if(S.cd<=0){S.state='run';beep(880);toast('出發！','info');card()}}
+  if(S.shake>0)S.shake=Math.max(0,S.shake-dt);
+  const b=Math.floor(now/330)%2;actors.forEach(a=>{if(!a.blink)return;const u=a.mesh.userData,m=a.blink==='L'?u.sL:u.sR;m.color.setHex(b?0xffa000:0x4a3000)});
+  if(rain.visible){const p=rgeo.attributes.position.array;for(let i=0;i<RN;i++){let y=p[i*6+1]-20*dt;if(y<0)y+=22;p[i*6+1]=y;p[i*6+4]=y+.45}rgeo.attributes.position.needsUpdate=true}
+  {const G=S.sg,bl=G&&G.side&&Math.floor(now/360)%2===0;['L','R'].forEach(k=>{const on=G&&G.side===k;$('ti'+k).className='ti'+(on?bl?' on':' arm':'');sgM[k].color.setHex(on&&bl?0x19e07a:0x0d2a18)});
+   if(G&&G.side&&bl!==S.blk&&S.state!=='end')tone(bl?1900:1500,'square',.015,0,.02);S.blk=bl}
+  syncRig();if(XR.on)xrFrame(dt,now);else render();nav();audioTick();const kmh=Math.round(P.v*3.6);$('spd').textContent=kmh;$('spd').classList.toggle('over',kmh>52);$('clk').textContent=S.t.toFixed(1)+' s'}
+const hot=window.claude&&window.claude.hot;
+if(hot)hot.snapshot(()=>({SC,ENVK,fov:+$('fov').value,ang:+$('ang').value,mir:$('mir').checked,lay:$('lay').value,LOG}));
+function boot(d){d=d||{};if(d.SC!=null){SC=d.SC;ENVK=d.ENVK||'day';$('fov').value=d.fov||60;$('ang').value=d.ang!=null?d.ang:60;$('mir').checked=d.mir!==false;$('lay').value=d.lay||'auto';if(d.LOG){LOG.push(...d.LOG);if(LOG.length)log()}}
+  layout();load(SC);R.setAnimationLoop(frame)}
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
+}
+</script>
+</body>
+</html>
