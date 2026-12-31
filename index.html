@@ -813,17 +813,19 @@ function recenter(){const p=xcam.position;_e.setFromQuaternion(xcam.quaternion,'
 function xrSave(){try{localStorage.setItem('trisim-vr2',XR.two?'1':'0');localStorage.setItem('trisim-vrtun',XR.tun?'1':'0')}catch(_){}
   const a=$('vr2'),b=$('vrtun');if(a)a.checked=XR.two;if(b)b.checked=XR.tun}
 async function xrEnter(){audioInit();if(!navigator.xr){toast('這個瀏覽器不支援 VR','bad');return}
-  if(S.state!=='ready')load(SC);if(ENVK==='night'||ENVK==='rain'){ENVK='day';applyEnv();toast('VR 版目前只開放晴天與黃昏','info')}
+  if(S.state!=='ready')load(SC);
   let ss;try{ss=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']})}catch(e){toast(e&&e.name==='SecurityError'?'這個頁面不允許進入 VR，請改用獨立網頁版':'無法進入 VR：'+(e&&e.message||'裝置不支援'),'bad');return}
   try{await R.xr.setSession(ss)}catch(e){toast('無法進入 VR','bad');try{ss.end()}catch(_){}return}
   XR.on=true;XR.rc=1;XR.fo=0;XR.th=0;XR.ls='';PM.key=PH.key=PG.key='';
   try{if(ss.updateTargetFrameRate&&ss.supportedFrameRates&&[...ss.supportedFrameRates].includes(72))ss.updateTargetFrameRate(72)}catch(_){}
   try{const bl=ss.renderState.baseLayer;if(bl&&'fixedFoveation' in bl)bl.fixedFoveation=1}catch(_){}
   R.autoClear=true;R.setScissorTest(false);vrB.visible=true;PH.m.visible=true;
-  const e=ENV[ENVK];scene.fog.far=BU.uFar.value=Math.min(e.fog[1],300);
+  xrEnv();
   ss.addEventListener('end',xrExit);card()}
+// VR：可視距離最多 300 公尺；雨絲只畫 600 條
+function xrEnv(){const e=ENV[ENVK];scene.fog.far=BU.uFar.value=Math.min(e.fog[1],300);rgeo.setDrawRange(0,(XR.on?600:RN)*2)}
 function xrExit(){if(!XR.on)return;XR.on=false;R.autoClear=false;vrB.visible=PM.m.visible=PH.m.visible=PG.m.visible=fadeS.visible=tunS.visible=false;
-  applyEnv();layout();if(S.state==='run'||S.state==='count')load(SC);else card()}
+  rgeo.setDrawRange(0,RN*2);applyEnv();layout();if(S.state==='run'||S.state==='count')load(SC);else card()}
 function xrInput(dt){const H={};
   const B={};for(const c of ctl){const s=c.userData.src;if(!s)continue;if(c.userData.bare)B[s.handedness]=c;else if(s.gamepad)H[s.handedness]={c,g:s.gamepad}}
   XR.bare=!H.left&&!H.right&&!!(B.left||B.right);poke.L.visible=poke.R.visible=XR.bare;
@@ -854,7 +856,7 @@ function drawMain(){const P_=PM,x=P_.x,W=P_.pw,Hh=P_.ph,d=S.d,st=S.state;
   const key=[st,XR.hv,XR.two,XR.tun,XR.bare,S.t,SC,ENVK].join('|');if(key===P_.key)return;P_.key=key;
   x.clearRect(0,0,W,Hh);x.fillStyle='rgba(20,22,26,.92)';rr(x,0,0,W,Hh,28);x.fill();x.strokeStyle='#3a3f46';x.lineWidth=3;x.stroke();x.textBaseline='alphabetic';
   const btns=[];let y;
-  if(st==='ready'){txt(x,d.tag+'・'+ENV[ENVK].name,40,64,26,'#f5c518');txt(x,d.name,40,120,46,'#fff','bold');
+  if(st==='ready'){txt(x,d.tag+'・'+ENV[ENVK].name,40,64,26,'#f5c518');txt(x,(SC+1)+'. '+d.name,40,120,46,'#fff','bold');
     x.font='27px '+FF;y=172;wrapT(x,d.brief,960).slice(0,4).forEach(l=>{txt(x,l,40,y,27,'#d6dae0');y+=40});
     x.font='27px '+FF;wrapT(x,'目標：'+d.goal,960).slice(0,2).forEach(l=>{txt(x,l,40,y+6,27,'#9fe3b5');y+=40});
     y+=24;x.fillStyle='rgba(255,255,255,.06)';rr(x,30,y-34,980,XR.bare?194:150,14);x.fill();
@@ -877,7 +879,7 @@ function drawMain(){const P_=PM,x=P_.x,W=P_.pw,Hh=P_.ph,d=S.d,st=S.state;
     btns.push(['再試一次','go',1],['下一個情境','next'],['雙手龍頭：'+(XR.two?'開':'關'),'two'],['離開 VR','exit'])}
   const bw=st==='pause'?[260,260,200]:st==='ready'?[230,250,240,180]:[230,250,240,180],gap=20;let bx=40;P_.btn=[];
   // 開始前可以換情境
-  if(st==='ready'){const ny=Hh-210;btns.push(['◀ 上一個','prev',0,40,ny,220],['下一個 ▶','next',0,780,ny,220]);x.textAlign='center';txt(x,'情境 '+(SC+1)+' / '+SCN.length,520,ny+52,30,'#d6dae0','bold');x.textAlign='left'}
+  if(st==='ready'){const ny=Hh-210;btns.push(['◀ 上一個','prev',0,40,ny,220],['天候：'+ENV[ENVK].name,'env',0,280,ny,480],['下一個 ▶','next',0,780,ny,220])}
   btns.forEach((b,i)=>{const w=b[5]||bw[i],by=b[4]!=null?b[4]:Hh-118,hv=XR.hv===i;if(b[3]!=null)bx=b[3];x.fillStyle=b[2]?(hv?'#ffe066':'#f5c518'):(hv?'#4a5058':'#2e3339');rr(x,bx,by,w,80,16);x.fill();
     x.font='bold 30px '+FF;x.fillStyle=b[2]?'#1a1a1a':'#fff';x.textAlign='center';x.fillText(b[0],bx+w/2,by+51);x.textAlign='left';P_.btn.push({x:bx,y:by,w,h:80,a:b[1]});bx=b[3]!=null?40:bx+w+gap});
   P_.t.needsUpdate=true}
@@ -897,6 +899,7 @@ function drawMsg(){const te=$('toast'),big=$('big').textContent,tOn=/^on/.test(t
     txt(x,s.length>18?s.slice(0,18)+'…':s,400,138,44,'#fff','bold')}x.textAlign='left';PG.t.needsUpdate=true}
 function uiAct(a){if(a==='go')go();else if(a==='resume')pause();else if(a==='restart'){restart()}
   else if(a==='two'){XR.two=!XR.two;xrSave()}else if(a==='tun'){XR.tun=!XR.tun;xrSave()}
+  else if(a==='env'){const ks=Object.keys(ENV);ENVK=ks[(ks.indexOf(ENVK)+1)%ks.length];applyEnv();xrEnv();if(ENV[ENVK].grip<1)toast('路面濕滑，煞車距離變長','info')}
   else if(a==='next'||a==='prev'){load((SC+(a==='next'?1:-1)+SCN.length)%SCN.length)}
   else if(a==='exit'){const s=R.xr.getSession();if(s)s.end()}tone(1100,'sine',.06,0,.06)}
 function xrFrame(dt,now){
@@ -1022,7 +1025,7 @@ function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now; // 頭戴裝
     if(S.cd<=0){S.state='run';beep(880);toast('出發！','info');card()}}
   if(S.shake>0)S.shake=Math.max(0,S.shake-dt);
   const b=Math.floor(now/330)%2;actors.forEach(a=>{if(!a.blink)return;const u=a.mesh.userData,m=a.blink==='L'?u.sL:u.sR;m.color.setHex(b?0xffa000:0x4a3000)});
-  if(rain.visible){const p=rgeo.attributes.position.array;for(let i=0;i<RN;i++){let y=p[i*6+1]-20*dt;if(y<0)y+=22;p[i*6+1]=y;p[i*6+4]=y+.45}rgeo.attributes.position.needsUpdate=true}
+  if(rain.visible){const p=rgeo.attributes.position.array,rn=XR.on?600:RN;for(let i=0;i<rn;i++){let y=p[i*6+1]-20*dt;if(y<0)y+=22;p[i*6+1]=y;p[i*6+4]=y+.45}rgeo.attributes.position.needsUpdate=true}
   {const G=S.sg,bl=G&&G.side&&Math.floor(now/360)%2===0;['L','R'].forEach(k=>{const on=G&&G.side===k;$('ti'+k).className='ti'+(on?bl?' on':' arm':'');sgM[k].color.setHex(on&&bl?0x19e07a:0x0d2a18)});
    if(G&&G.side&&bl!==S.blk&&S.state!=='end')tone(bl?1900:1500,'square',.015,0,.02);S.blk=bl}
   syncRig();if(XR.on)xrFrame(dt,now);else render();if(SH.v.size)shTick(now);nav();audioTick();const kmh=Math.round(P.v*3.6);$('spd').textContent=kmh;$('spd').classList.toggle('over',kmh>52);$('clk').textContent=S.t.toFixed(1)+' s'}
