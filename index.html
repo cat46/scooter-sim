@@ -29,6 +29,8 @@ h2{font-size:19px;margin:0 0 10px}
 #toast.bad{background:var(--r);color:#fff}#toast.ok{background:var(--y);color:#111}#toast.info{background:rgba(10,12,14,.8);color:#fff}
 #touch{display:none;position:absolute;inset:auto 0 8px 0;justify-content:space-between;padding:0 10px;pointer-events:none}
 @media (pointer:coarse){#touch{display:flex}}
+#wbar{position:absolute;left:10px;top:10px;z-index:5;display:flex;gap:10px;align-items:center;background:rgba(10,12,14,.78);color:#fff;padding:6px 8px 6px 14px;border-radius:10px;font:700 15px 'Noto Sans TC',sans-serif}#wbar[hidden]{display:none}#wbar button{border:0;border-radius:8px;padding:6px 10px;background:#f5c400;color:#111;font:700 14px 'Noto Sans TC',sans-serif;cursor:pointer}
+.watching #touch,.watching #bGo,.watching #bNx,.watching #bRe,.watching #bPa,.watching #bVR{display:none!important}
 .quest #touch{display:flex;bottom:14px}.quest #touch button{width:84px;height:68px;font-size:18px}.quest #touch div{gap:12px}
 #touch div{display:flex;gap:8px}
 #touch button{pointer-events:auto;width:60px;height:52px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(20,22,25,.6);color:#fff;font:700 15px 'Noto Sans TC',sans-serif;touch-action:none}
@@ -65,6 +67,7 @@ main{padding:26px 0 40px}
 label.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;align-items:center;gap:10px;margin:8px 0;font-size:15px}
 label.row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mu)}
 input[type=range]{width:100%;accent-color:var(--y);height:28px}
+#wCode{width:100%;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid #3a3f46;background:#14171a;color:#fff;font:700 18px 'Noto Sans TC',sans-serif;letter-spacing:.08em}
 select{font-size:16px;min-height:44px;padding:6px 10px;border-radius:8px;background:var(--pn);color:var(--ink);border:1px solid var(--ln)}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--y)}
 .note{font-size:13px;color:var(--mu)}
@@ -117,6 +120,7 @@ ul.ck{list-style:none;padding:0;margin:4px 0 10px}ul.ck li{margin:2px 0}ul.ck li
   <div id="toast"></div>
   <div id="fx"></div>
   <div id="flag">察覺！</div>
+  <div id="wbar" hidden><span id="wbarT"></span><button id="wbarX">停止觀看</button></div>
   <div id="touch">
     <div><button data-t="l" aria-label="左轉">◀</button><button data-t="r" aria-label="右轉">▶</button></div>
     <div><button class="sgb" data-g="L" aria-label="左轉方向燈">◁燈</button><button class="sgb" data-g="R" aria-label="右轉方向燈">燈▷</button><button data-s="1" class="hz">危險</button><button data-t="b">煞車</button><button data-t="g" class="g">油門</button></div>
@@ -142,6 +146,12 @@ ul.ck{list-style:none;padding:0;margin:4px 0 10px}ul.ck li{margin:2px 0}ul.ck li
       <label class="chk"><input id="vr2" type="checkbox">雙手龍頭模式：兩手像握龍頭一樣轉動來轉向</label>
       <label class="chk"><input id="vrtun" type="checkbox" checked>隧道視野：轉彎或高速時視野邊緣變暗，減少暈眩</label>
       <p class="note" id="vrNote"></p>
+      <h2>同步觀看</h2>
+      <p class="note">戴 VR 眼鏡（或正在騎的電腦）按「取得代碼」。另一台電腦打開同一個網址，輸入六位數代碼，就能同步看到騎乘畫面、結果與紀錄。</p>
+      <div class="act"><button class="btn" id="shBtn">取得代碼</button><b id="shCode" style="font-size:22px;letter-spacing:.06em;color:var(--y)"></b></div>
+      <label class="row" style="grid-template-columns:8.5em minmax(0,1fr)">觀看代碼<input id="wCode" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="例如 123 456"></label>
+      <div class="act"><button class="btn" id="wBtn">開始觀看</button></div>
+      <p class="note" id="shMsg" role="status"></p>
       <h2>螢幕設定</h2>
       <label class="row">每台螢幕視野<input id="fov" type="range" min="40" max="90" value="60"><output id="fovO">60°</output></label>
       <label class="row">側螢幕轉角<input id="ang" type="range" min="0" max="90" value="60"><output id="angO">60°</output></label>
@@ -295,13 +305,14 @@ const lampM=bas(0xbfc4c8);inst(BOX,lampM,LH);
 const lr=bas(0x3a0d0a),ly=bas(0x3a2a05),lg=bas(0x06301a);
 {const g=new THREE.Group(),pm=lam(0x4b5056);part(g,pm,[9.4,3.1,10],[.16,6.2,.16],CYL);part(g,pm,[6.4,6.1,10],[6,.14,.14]);part(g,lam(0x1c1f22),[4.6,5.6,10],[2.2,.8,.5]);
  const sp=new THREE.SphereGeometry(.24,12,8);[[lr,3.9],[ly,4.6],[lg,5.3]].forEach(([m,x])=>part(g,m,[x,5.6,10.27],[1,1,1],sp));scene.add(g)}
-function setLight(s){lr.color.setHex(s==='r'?0xff2a1a:0x3a0d0a);ly.color.setHex(s==='y'?0xffb000:0x3a2a05);lg.color.setHex(s==='g'?0x19e0a0:0x06301a)}
+const LS={a:'g',b:'r'};let GEN=0;
+function setLight(s){LS.a=s;lr.color.setHex(s==='r'?0xff2a1a:0x3a0d0a);ly.color.setHex(s==='y'?0xffb000:0x3a2a05);lg.color.setHex(s==='g'?0x19e0a0:0x06301a)}
 
 // second signal on the far west corner, facing riders who wait heading west
 const er=bas(0x3a0d0a),ey=bas(0x3a2a05),eg=bas(0x06301a);
 {const g=new THREE.Group(),pm=lam(0x4b5056);part(g,pm,[-10.5,3.1,-10.5],[.16,6.2,.16],CYL);part(g,pm,[-10.5,6.1,-7.6],[.14,.14,6]);part(g,lam(0x1c1f22),[-10.5,5.6,-5],[.5,.8,2.2]);
  const sp=new THREE.SphereGeometry(.24,12,8);[[er,-4.3],[ey,-5],[eg,-5.7]].forEach(([m,z])=>part(g,m,[-10.23,5.6,z],[1,1,1],sp));scene.add(g)}
-function setLight2(s){er.color.setHex(s==='r'?0xff2a1a:0x3a0d0a);ey.color.setHex(s==='y'?0xffb000:0x3a2a05);eg.color.setHex(s==='g'?0x19e0a0:0x06301a)}
+function setLight2(s){LS.b=s;er.color.setHex(s==='r'?0xff2a1a:0x3a0d0a);ey.color.setHex(s==='y'?0xffb000:0x3a2a05);eg.color.setHex(s==='g'?0x19e0a0:0x06301a)}
 // two-stage left turn: waiting box + sign (shown only in that scenario)
 const tsG=new THREE.Group();scene.add(tsG);tsG.visible=false;
 {const c=document.createElement('canvas');c.width=256;c.height=317;const x=c.getContext('2d');
@@ -547,16 +558,16 @@ function readInput(dt){
 /* ---------- game ---------- */
 let SC=0,S=null;const LOG=[];
 function load(i){
-  SC=i;actors.forEach(a=>scene.remove(a.mesh));actors.length=0;setLight('g');setLight2('r');slow.visible=false;tsG.visible=false;
+  SC=i;GEN++;actors.forEach(a=>scene.remove(a.mesh));actors.length=0;setLight('g');setLight2('r');slow.visible=false;tsG.visible=false;
   const d=SCN[i];S={d,t:0,state:'ready',minD:1e9,hazT:null,brakeT:null,vmax:0,over:0,rec:[],rt:0,shake:0};rpStop();$('big').textContent='';
   Object.assign(P,{x:d.start[0],z:d.start[1],yaw:d.start[2],v:d.start[3]?d.start[3]+J(-1,1):0,steer:0});S.spots=[];S.sg={odo:0,side:null,onT:0,onO:0,tr:null,lane:null,ev:[],lastEnd:-99,cf:0};ks=0;
   d.setup(S);applyEnv();syncRig();
   document.querySelectorAll('.sc').forEach((b,k)=>b.classList.toggle('on',k===i));card()}
-function go(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+function go(){if(W.on){toast('觀看中，請在對方的裝置操作','info');return}if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   audioInit();if(S.state==='end')load(SC);if(S.state==='ready'){S.state='count';S.cd=3;beep(520);card()}}
 function pause(){if(S.state==='run'){S.state='pause';$('big').textContent='暫停';card()}else if(S.state==='pause'){S.state='run';$('big').textContent='';card()}}
-function restart(){load(SC)}
-function next(){load((SC+1)%SCN.length)}
+function restart(){if(W.on)return;load(SC)}
+function next(){if(W.on)return;load((SC+1)%SCN.length)}
 const onRoad=(x,z)=>RX.some(r=>Math.abs(x-r)<HW-.3&&z>Z0&&z<Z1)||RZ.some(r=>Math.abs(z-r)<HW-.3&&x>X0&&x<X1);
 function obb(px,pz,a){const rx=px-a.x,rz=pz-a.z,al=rx*a.dx+rz*a.dz,sd=rx*a.dz-rz*a.dx;return Math.hypot(Math.max(Math.abs(al)-a.hl,0),Math.max(Math.abs(sd)-a.hw,0))}
 function seg(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1],t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz),0,1);return Math.hypot(px-a[0]-vx*t,pz-a[1]-vz*t)}
@@ -638,10 +649,10 @@ function finish(k,what){rec();S.state='end';S.res=k;S.what=what;if(k==='crash'){
   toast(k==='ok'?(near?'驚險通過！':'安全通過'):k==='crash'?'碰撞！':RES[k],k==='ok'?'ok':'bad');chime(k==='ok');
   const rt=S.hazT==null?'—':S.brakeT!=null?(S.brakeT-S.hazT).toFixed(2)+' 秒':'未煞車';
   LOG.push({n:LOG.length+1,sc:S.d.name,env:ENV[ENVK].name,res:k==='rule'?'違規：'+what:RES[k]+(what&&k==='crash'?'（'+what+'）':''),pt:S.pc?(S.pc.t!=null?S.pc.t.toFixed(2)+' 秒':S.pc.pts===0?'沒察覺':'—'):'—',ps:S.pc&&S.pc.pts!=null?S.pc.pts+' / 5':'—',sg:S.sgs.m?S.sgs.ok+' / '+S.sgs.m+' 正確'+(S.sgs.ev.length>S.sgs.m?'，另有違規':''):S.sgs.ev.length?'有違規':'—',ok:k==='ok',st:S.stars==null?'—':'★'.repeat(S.stars)+'☆'.repeat(3-S.stars),rt,md:S.haz&&S.minD<1e8?S.minD.toFixed(1)+' 公尺':'—',vm:Math.round(S.vmax*3.6)+' km/h'});
-  log();card()}
-let tt=0;function toast(t,c){const el=$('toast');el.textContent=t;el.className='on '+c;clearTimeout(tt);tt=setTimeout(()=>el.className=c,1600)}
+  log();card();shEnd()}
+let tt=0;function toast(t,c){if(SH.v.size)shSend({k:'t',t,c});const el=$('toast');el.textContent=t;el.className='on '+c;clearTimeout(tt);tt=setTimeout(()=>el.className=c,1600)}
 function syncRig(){let ox=0,oz=0;if(S&&S.shake>0&&!RM&&!XR.on){ox=(Math.random()-.5)*S.shake*.6;oz=(Math.random()-.5)*S.shake*.6}
-  rig.position.set(P.x+ox,0,P.z+oz);rig.rotation.y=P.yaw;rain.position.set(P.x,0,P.z);cams.forEach(c=>c.rotation.y=(c.userData.b||0)+hd)}
+  rig.position.set(P.x+ox,0,P.z+oz);rig.rotation.y=P.yaw;rain.position.set(P.x,0,P.z);cams.forEach(c=>{c.rotation.y=(c.userData.b||0)+hd;c.rotation.x=W.on?W.hp:0})}
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sStr=n=>'★'.repeat(n)+'<s class="dim">'+'★'.repeat(3-n)+'</s>';
 /* ---------- navigation hint ---------- */
@@ -747,7 +758,7 @@ addEventListener('claude:export',e=>e.detail.setRows('#log',LOG.map(r=>({'#':r.n
 
 /* ---------- UI ---------- */
 $('list').innerHTML=SCN.map((d,i)=>`<button class="sc" data-i="${i}"><b>${i+1}. ${d.name}${d.done?'<span class="st"></span>':''}</b><span>${d.tag}</span></button>`).join('');
-document.querySelectorAll('.sc').forEach(b=>b.onclick=()=>{load(+b.dataset.i);stage.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
+document.querySelectorAll('.sc').forEach(b=>b.onclick=()=>{if(W.on){toast('觀看中，請在對方的裝置選情境','info');return}load(+b.dataset.i);stage.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
 $('envs').innerHTML=Object.entries(ENV).map(([k,e])=>`<button data-k="${k}">${e.name}</button>`).join('');
 document.querySelectorAll('#envs button').forEach(b=>b.onclick=()=>{ENVK=b.dataset.k;applyEnv();if(ENV[ENVK].grip<1)toast('路面濕滑，煞車距離變長','info')});
 ['fov','ang'].forEach(i=>$(i).addEventListener('input',applyCams));$('lay').onchange=layout;
@@ -849,6 +860,7 @@ function drawMain(){const P_=PM,x=P_.x,W=P_.pw,Hh=P_.ph,d=S.d,st=S.state;
     y+=24;x.fillStyle='rgba(255,255,255,.06)';rr(x,30,y-34,980,XR.bare?194:150,14);x.fill();
     ['右扳機＝油門　左扳機或握把鍵＝煞車　'+(XR.two?'雙手轉動龍頭＝轉向':'左搖桿＝轉向'),'X＝左方向燈　Y＝右方向燈（再按一次關閉）　A＝察覺危險','B＝重新校正正前方　按下右搖桿＝暫停　按下左搖桿＝幀數',XR.bare?'徒手：雙手轉龍頭，右手捏＝油門，左手捏＝煞車，碰儀表兩側＝方向燈':''].forEach(l=>{txt(x,l,48,y,24,'#aab2bd');y+=44});
     txt(x,'最佳紀錄 '+'★'.repeat(BEST[d.id]||0)+'☆'.repeat(3-(BEST[d.id]||0)),40,y+18,26,'#f5c518');
+    if(SH.code)txt(x,'同步觀看代碼 '+showC(SH.code)+'（'+SH.v.size+' 人）',560,y+18,26,'#9fe3b5');
     btns.push(['開始騎乘','go',1],['雙手龍頭：'+(XR.two?'開':'關'),'two'],['隧道視野：'+(XR.tun?'開':'關'),'tun'],['離開 VR','exit'])}
   else if(st==='pause'){txt(x,'已暫停',40,130,60,'#fff','bold');txt(x,'休息一下，準備好再繼續。覺得頭暈就先離開 VR。',40,200,28,'#d6dae0');
     btns.push(['繼續','resume',1],['重來','restart'],['離開 VR','exit'])}
@@ -909,17 +921,107 @@ function xrFrame(dt,now){
  $('vr2').checked=XR.two;$('vrtun').checked=XR.tun;$('vr2').onchange=e=>{XR.two=e.target.checked;xrSave()};$('vrtun').onchange=e=>{XR.tun=e.target.checked;xrSave()};
  if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(v=>{XR.ok=!!v;if(v&&n)n.textContent='這個瀏覽器支援 VR：選情境 1，按「進入 VR」。如果被擋下，請改用獨立網頁版。';if(S)card()}).catch(()=>{})}
 
+/* ---------- 同步觀看：VR 眼鏡（或騎乘的電腦）把畫面狀態傳給另一台電腦，作法同校園導覽 ---------- */
+const SHP='trisim-scooter-',BLOCK='連不上配對服務。學校網路可能擋住了，請改用手機分享的網路再試一次';
+let PJ=null;const loadPJ=()=>PJ||(PJ=new Promise((ok,no)=>{const g=()=>window.Peer||(window.peerjs&&window.peerjs.Peer);if(g())return ok(g());
+  const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';s.onload=()=>g()?ok(g()):no(new Error(BLOCK));s.onerror=()=>{PJ=null;no(new Error(BLOCK))};document.head.append(s)}));
+const newCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000),showC=c=>c.slice(0,3)+' '+c.slice(3);
+const readCode=t=>{t=String(t).normalize('NFKC').replace(/[\s-]/g,'');return /^\d{6}$/.test(t)?t:null};
+const r3=v=>Math.round(v*1000)/1000;
+// 分享端
+const SH={code:'',peer:null,v:new Set(),sent:0,n:0};
+async function shStart(){if(SH.peer)return;const Peer=await loadPJ();
+  for(let i=0;;i++){const code=newCode(),peer=new Peer(SHP+code);SH.peer=peer;
+    try{await new Promise((ok,no)=>{const l=setTimeout(()=>no(new Error(BLOCK)),15000);peer.once('open',()=>{clearTimeout(l);ok()});peer.on('error',e=>{clearTimeout(l);no(e.type==='unavailable-id'?e:new Error(BLOCK))})})}
+    catch(e){peer.destroy();SH.peer=null;if(e.type==='unavailable-id'&&i<3)continue;throw e}
+    SH.code=code;
+    peer.on('connection',c=>{if(SH.v.size>=8){c.on('open',()=>{c.send({full:1});setTimeout(()=>c.close(),500)});return}
+      c.on('open',()=>{SH.v.add(c);shPaint();if(S.state==='end'&&S.endMsg)setTimeout(()=>c.open&&c.send(S.endMsg),300)});
+      const gone=()=>{if(SH.v.delete(c))shPaint()};c.on('close',gone);c.on('error',gone)});
+    // 與配對服務斷線不影響已連上的人；重新登記後，新的人才能加入
+    const again=()=>{if(SH.peer!==peer||peer.destroyed||!peer.disconnected)return;peer.reconnect();setTimeout(again,5000)};peer.on('disconnected',()=>setTimeout(again,2000));
+    shPaint();return}}
+function shStop(){const p=SH.peer;SH.v.forEach(c=>{if(c.open)c.send({bye:1})});SH.v.clear();SH.peer=null;SH.code='';setTimeout(()=>p&&p.destroy(),400);shPaint()}
+function shSend(m){for(const c of SH.v)if(c.open)try{c.send(m)}catch(_){}}
+const _hq=new THREE.Quaternion(),_he=new THREE.Euler();
+/** 每格呼叫，約每秒 16 次：騎士位置、頭部方向、號誌與車輛 */
+function shTick(now){if(!SH.v.size||now-SH.sent<60)return;SH.sent=now;let h=[hd,0];
+  if(XR.on){_hq.copy(xrig.quaternion).multiply(xcam.quaternion);_he.setFromQuaternion(_hq,'YXZ');h=[_he.y,_he.x]}
+  shSend({k:'s',n:++SH.n,g:GEN,sc:SC,env:ENVK,st:S.state,t:r3(S.t),big:$('big').textContent,p:[P.x,P.z,P.yaw,P.v,P.steer].map(r3),h:h.map(r3),sg:S.sg.side,L:[LS.a,LS.b],vr:XR.on,
+    A:actors.map(a=>{const m=a.mesh,u=m.userData;return[r3(m.position.x),r3(m.position.z),r3(m.rotation.y),a.door?r3(a.door.th):0,a.blink||'',u.tail?u.tail.color.getHex():0]})})}
+function shEnd(){S.endMsg={k:'e',g:GEN,hazT:S.hazT,spots:S.spots.slice(0,50),row:LOG[LOG.length-1],res:S.res,what:S.what||'',ck:S.ck,stars:S.stars,sgs:S.sgs,pc:S.pc,near:!!S.near};shSend(S.endMsg)}
+function shPaint(){$('shBtn').textContent=SH.code?'停止分享':'取得代碼';$('shCode').textContent=SH.code?showC(SH.code)+'（'+SH.v.size+' 人觀看）':'';
+  $('shMsg').textContent=SH.code?'請另一台電腦打開同一個網址，在「同步觀看」輸入這組代碼。戴眼鏡的人接著按「進入 VR」。':'';PM.key=''}
+// 觀看端
+const W={rt:-1,on:false,code:'',peer:null,link:null,gen:-1,last:0,heard:0,tgt:null,timer:0,lost:false,jump:false,hp:0,lock:null};
+async function wStart(code){wStop(true);const Peer=await loadPJ(),peer=new Peer();W.peer=peer;W.code=code;
+  try{await new Promise((ok,no)=>{const l=setTimeout(()=>no(new Error(peer.open?'找到對方了，但兩台裝置連不起來。請讓兩台連同一個網路，或都改用手機分享的網路':BLOCK)),20000);
+    const fail=t=>{clearTimeout(l);no(new Error(t))};W.fail=fail;
+    peer.on('error',e=>{if(!W.on)fail(e.type==='peer-unavailable'?'找不到這組代碼。請確認對方還在分享，並重新核對六位數字':BLOCK)});
+    peer.once('open',()=>wConnect(peer,()=>{clearTimeout(l);ok()},fail))})}
+  catch(e){wStop(true);throw e}
+  W.on=true;W.heard=performance.now();document.documentElement.classList.add('watching');wPaint();
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>{if(W.on)W.lock=w;else w.release()},()=>{})}catch(_){}
+  // 對方斷線或眼鏡休眠時提示，並持續嘗試重新連上
+  let tries=0;W.timer=setInterval(()=>{const lost=performance.now()-W.heard>5000;if(lost!==W.lost){W.lost=lost;tries=0;wPaint()}if(!lost)return;
+    if(++tries>40)return wEnd('與對方斷線了，請重新輸入代碼');if(tries%4||(W.link&&W.link.open))return;
+    if(peer.disconnected&&!peer.destroyed)peer.reconnect();else wConnect(peer)},2000)}
+function wConnect(peer,ready,fail){const link=peer.connect(SHP+W.code,{serialization:'json',reliable:true});if(!link)return;if(W.link)W.link.close();W.link=link;
+  link.on('data',d=>{if(W.link!==link||!d||typeof d!=='object')return;
+    if(d.full){const t='觀看人數已滿，請稍後再試';if(fail&&!W.on)fail(t);else wEnd(t);return}
+    if(d.bye)return wEnd('對方已停止分享');W.heard=performance.now();
+    if(d.k==='s'){if(!(d.n>W.last)&&d.n>3)return;W.last=d.n;if(wState(d)&&ready){ready();ready=null}}
+    else if(d.k==='t'&&W.on)toast(String(d.t).slice(0,60),/^(ok|bad|info)$/.test(d.c)?d.c:'info');
+    else if(d.k==='e'&&W.on)wEndMsg(d)})}
+const okN=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite),LC=v=>v==='r'||v==='y'||v==='g'?v:'r';
+/** 收到的內容來自網路，格式不對就不採用 */
+function wState(d){if(!okN(d.p,5)||!okN(d.h,2)||!Number.isInteger(d.sc)||!SCN[d.sc]||!ENV[d.env]||!Array.isArray(d.A)||!Array.isArray(d.L))return false;
+  if(d.g!==W.gen||d.sc!==SC){W.gen=d.g;ENVK=d.env;load(d.sc);W.jump=true;W.rt=-1}else if(d.env!==ENVK){ENVK=d.env;applyEnv()}
+  W.tgt=d;const st=['ready','count','run','pause'].includes(d.st)?d.st:d.st==='end'?S.state:'ready';if(S.state!==st&&S.state!=='end'){S.state=st;card()}
+  S.t=+d.t||0;$('big').textContent=String(d.big||'').slice(0,4);S.sg.side=d.sg==='L'||d.sg==='R'?d.sg:null;setLight(LC(d.L[0]));setLight2(LC(d.L[1]));
+  d.A.forEach((r,i)=>{const a=actors[i];if(!a||!Array.isArray(r)||!okN([r[0],r[1],r[2],r[3],r[5]],5))return;a.blink=r[4]==='L'||r[4]==='R'?r[4]:null;const u=a.mesh.userData;if(u.tail)u.tail.color.setHex(r[5]&0xffffff)});
+  // 用收到的位置自己記錄事故重建回放
+  if(S.state==='run'&&S.t-W.rt>=.1){W.rt=S.t;actors.forEach(a=>{a.dx=Math.sin(a.mesh.rotation.y);a.dz=Math.cos(a.mesh.rotation.y)});rec()}
+  return true}
+function wEndMsg(d){if(d.g!==W.gen||!d.row||typeof d.row!=='object')return;const s=v=>String(v==null?'':v).slice(0,80),row={};
+  for(const k of['sc','env','res','st','pt','ps','sg','rt','md','vm'])row[k]=s(d.row[k]);row.ok=!!d.row.ok;row.n=LOG.length+1;LOG.push(row);log();
+  S.state='end';S.res=RES[d.res]?d.res:'crash';S.what=s(d.what);S.ck=okN(d.ck,3)?d.ck:[0,0,0];S.stars=Number.isInteger(d.stars)?clamp(d.stars,0,3):null;S.near=!!d.near;S.newBest=0;
+  const ev=d.sgs&&Array.isArray(d.sgs.ev)?d.sgs.ev.slice(0,30).map(e=>({t:+e.t||0,grade:e.grade==='ok'?'ok':'bad',msg:s(e.msg)})):[];S.sgs={ev,m:ev.length,ok:ev.filter(e=>e.grade==='ok').length,clean:true};
+  const pc=d.pc;S.pc=pc&&typeof pc==='object'?{t:Number.isFinite(pc.t)?pc.t:null,pts:Number.isFinite(pc.pts)?pc.pts:null,fa:+pc.fa||0,spam:!!pc.spam}:null;
+  S.hazT=Number.isFinite(d.hazT)?d.hazT:null;S.spots=Array.isArray(d.spots)?d.spots.filter(Number.isFinite).slice(0,50):[];rec();card()}
+const lerpA=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
+/** 每格把畫面平滑移到收到的位置 */
+function wTick(dt){const d=W.tgt;if(!d)return;const k=W.jump||Math.hypot(d.p[0]-P.x,d.p[1]-P.z)>8?1:1-Math.exp(-dt*12);W.jump=false;
+  P.x+=(d.p[0]-P.x)*k;P.z+=(d.p[1]-P.z)*k;P.yaw=lerpA(P.yaw,d.p[2],k);P.v=d.p[3];P.steer=d.p[4];
+  // 頭部只跟左右與上下，不跟傾斜，大螢幕看比較不會暈
+  hd=lerpA(hd,clamp(d.h[0],-1.6,1.6),k*.7);W.hp+=(clamp(d.h[1],-.6,.6)*.8-W.hp)*k*.7;
+  d.A.forEach((r,i)=>{const a=actors[i];if(!a||!Array.isArray(r)||!okN([r[0],r[1],r[2],r[3]],4))return;const m=a.mesh,kk=Math.hypot(r[0]-m.position.x,r[1]-m.position.z)>8?1:k;
+    m.position.x+=(r[0]-m.position.x)*kk;m.position.z+=(r[1]-m.position.z)*kk;m.rotation.y=lerpA(m.rotation.y,r[2],kk);a.x=m.position.x;a.z=m.position.z;if(a.door){a.door.th=r[3];a.door.pv.rotation.y=-r[3]}})}
+function wStop(quiet){clearInterval(W.timer);if(W.peer)W.peer.destroy();W.peer=W.link=null;W.tgt=null;W.lost=false;const was=W.on;W.on=false;W.gen=-1;W.last=0;W.hp=0;hd=0;
+  if(W.lock){try{W.lock.release()}catch(_){}W.lock=null}document.documentElement.classList.remove('watching');if(was)load(SC);if(!quiet||was)wPaint()}
+function wEnd(why){wStop();toast(why,'bad');$('shMsg').textContent=why}
+function wPaint(){$('wbar').hidden=!W.on;$('wbarT').textContent=W.on?'同步觀看 '+showC(W.code)+(W.lost?'　等待對方畫面…':''):'';$('wBtn').textContent=W.on?'停止觀看':'開始觀看'}
+cams.forEach(c=>c.rotation.order='YXZ');
+$('shBtn').onclick=async()=>{if(SH.code)return shStop();if(W.on)wStop();const b=$('shBtn');b.disabled=true;b.textContent='連線中…';
+  try{await shStart()}catch(e){$('shMsg').textContent=e.message||BLOCK}finally{b.disabled=false;shPaint()}};
+$('wBtn').onclick=async()=>{if(W.on)return wStop();const c=readCode($('wCode').value);if(!c){$('shMsg').textContent='請輸入對方畫面上的六位數代碼。';return}
+  if(SH.code)shStop();const b=$('wBtn');b.disabled=true;b.textContent='連線中…';$('shMsg').textContent='';
+  try{await wStart(c);$('shMsg').textContent='已連上。對方騎乘時，這裡會同步顯示。';stage.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})}catch(e){$('shMsg').textContent=e.message||BLOCK}finally{b.disabled=false;wPaint()}};
+$('wCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('wBtn').click()}});
+$('wbarX').onclick=()=>wStop();
+addEventListener('pagehide',()=>{if(SH.code)shStop();if(W.on)wStop(true)});
+
 let last=performance.now();
 function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now; // 頭戴裝置的時間偶爾會倒退
-  if(XR.on)xrInput(dt);else readInput(dt);if(S.state==='run')step(dt);
-  if(S.state==='count'){const p=Math.ceil(S.cd);S.cd-=dt;const q=Math.ceil(S.cd);if(q!==p&&q>0)beep(520);$('big').textContent=q>0?q:'';
+  if(W.on)wTick(dt);else{if(XR.on)xrInput(dt);else readInput(dt);if(S.state==='run')step(dt)}
+  if(!W.on&&S.state==='count'){const p=Math.ceil(S.cd);S.cd-=dt;const q=Math.ceil(S.cd);if(q!==p&&q>0)beep(520);$('big').textContent=q>0?q:'';
     if(S.cd<=0){S.state='run';beep(880);toast('出發！','info');card()}}
   if(S.shake>0)S.shake=Math.max(0,S.shake-dt);
   const b=Math.floor(now/330)%2;actors.forEach(a=>{if(!a.blink)return;const u=a.mesh.userData,m=a.blink==='L'?u.sL:u.sR;m.color.setHex(b?0xffa000:0x4a3000)});
   if(rain.visible){const p=rgeo.attributes.position.array;for(let i=0;i<RN;i++){let y=p[i*6+1]-20*dt;if(y<0)y+=22;p[i*6+1]=y;p[i*6+4]=y+.45}rgeo.attributes.position.needsUpdate=true}
   {const G=S.sg,bl=G&&G.side&&Math.floor(now/360)%2===0;['L','R'].forEach(k=>{const on=G&&G.side===k;$('ti'+k).className='ti'+(on?bl?' on':' arm':'');sgM[k].color.setHex(on&&bl?0x19e07a:0x0d2a18)});
    if(G&&G.side&&bl!==S.blk&&S.state!=='end')tone(bl?1900:1500,'square',.015,0,.02);S.blk=bl}
-  syncRig();if(XR.on)xrFrame(dt,now);else render();nav();audioTick();const kmh=Math.round(P.v*3.6);$('spd').textContent=kmh;$('spd').classList.toggle('over',kmh>52);$('clk').textContent=S.t.toFixed(1)+' s'}
+  syncRig();if(XR.on)xrFrame(dt,now);else render();if(SH.v.size)shTick(now);nav();audioTick();const kmh=Math.round(P.v*3.6);$('spd').textContent=kmh;$('spd').classList.toggle('over',kmh>52);$('clk').textContent=S.t.toFixed(1)+' s'}
 const hot=window.claude&&window.claude.hot;
 if(hot)hot.snapshot(()=>({SC,ENVK,fov:+$('fov').value,ang:+$('ang').value,mir:$('mir').checked,lay:$('lay').value,LOG}));
 function boot(d){d=d||{};if(d.SC!=null){SC=d.SC;ENVK=d.ENVK||'day';$('fov').value=d.fov||60;$('ang').value=d.ang!=null?d.ang:60;$('mir').checked=d.mir!==false;$('lay').value=d.lay||'auto';if(d.LOG){LOG.push(...d.LOG);if(LOG.length)log()}}
