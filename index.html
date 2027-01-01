@@ -58,6 +58,7 @@ main{padding:26px 0 40px}
 .grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.grp{grid-column:1/-1;margin:8px 0 -2px;font-weight:700;color:#f5c518;font-size:14px}
 .sc{text-align:left;min-height:64px;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--pn);color:var(--ink);cursor:pointer}
 .sc b{display:block;font-size:16px}.sc span{font-size:13px;color:var(--mu)}
 .sc.on{border-color:var(--y);background:#2c2a1c}.sc.on span{color:#e9dca2}
@@ -220,7 +221,7 @@ function inst(geo,mat,list){
 
 /* ---------- world ---------- */
 const RX=[-160,0,160],RZ=[160,0,-160,-320],HW=8,X0=-240,X1=240,Z0=-400,Z1=240;
-const land=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),lam(0x666b5f));land.rotation.x=-PI/2;land.position.y=-0.02;scene.add(land);
+const land=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),lam(0x666b5f));land.rotation.x=-PI/2;land.position.y=-0.2;scene.add(land);
 const asph=lam(0x3a3d41);
 RX.forEach(x=>part(scene,asph,[x,0,(Z0+Z1)/2],[HW*2,0.02,Z1-Z0]));
 RZ.forEach(z=>part(scene,asph,[(X0+X1)/2,0,z],[X1-X0,0.02,HW*2]));
@@ -315,6 +316,77 @@ const er=bas(0x3a0d0a),ey=bas(0x3a2a05),eg=bas(0x06301a);
 {const g=new THREE.Group(),pm=lam(0x4b5056);part(g,pm,[-10.5,3.1,-10.5],[.16,6.2,.16],CYL);part(g,pm,[-10.5,6.1,-7.6],[.14,.14,6]);part(g,lam(0x1c1f22),[-10.5,5.6,-5],[.5,.8,2.2]);
  const sp=new THREE.SphereGeometry(.24,12,8);[[er,-4.3],[ey,-5],[eg,-5.7]].forEach(([m,z])=>part(g,m,[-10.23,5.6,z],[1,1,1],sp));scene.add(g)}
 function setLight2(s){LS.b=s;er.color.setHex(s==='r'?0xff2a1a:0x3a0d0a);ey.color.setHex(s==='y'?0xffb000:0x3a2a05);eg.color.setHex(s==='g'?0x19e0a0:0x06301a)}
+
+/* ---------- 花中附近：依民權路一帶實際路口簡化（路寬、距離為依地圖估計） ---------- */
+// 方向：中美路、民權路當成南北向（實際是西南—東北走向），民權八街當成東西向
+const OX=1000;
+const HR=[
+ {n:'中美路',ax:'z',c:OX,w:16,a:-320,b:430},
+ {n:'民權路',ax:'z',c:OX+170,w:16,a:-320,b:430},
+ {n:'民權八街',ax:'x',c:0,w:10,a:OX-260,b:OX+330},
+ {n:'',ax:'x',c:220,w:10,a:OX-260,b:OX+330},
+ {n:'民德一街',ax:'z',c:OX+62,w:6,a:-230,b:-5,al:1},
+ {n:'民德四街',ax:'z',c:OX+112,w:6,a:-230,b:-5,al:1}];
+const hrIn=(r,x,z,m)=>{const h=r.w/2-(m||0);return r.ax==='z'?Math.abs(x-r.c)<h&&z>r.a&&z<r.b:Math.abs(z-r.c)<h&&x>r.a&&x<r.b};
+const onHL=(x,z,m)=>HR.some(r=>hrIn(r,x,z,m));
+const HX=[];HR.forEach(A=>{if(A.ax!=='z')return;HR.forEach(B=>{if(B.ax!=='x')return;if(A.c>B.a&&A.c<B.b&&B.c>=A.a-B.w&&B.c<=A.b+B.w)HX.push({x:A.c,z:B.c,A,B,sig:!A.al})})});
+// 路面切成 40 公尺一段
+{const AS=[];HR.forEach(r=>{const n=Math.ceil((r.b-r.a)/40),L=(r.b-r.a)/n;for(let k=0;k<n;k++){const m=r.a+L*(k+.5);AS.push(r.ax==='z'?[r.c,0,m,r.w,.02,L]:[m,0,r.c,L,.02,r.w])}});inst(BOX,asph,AS)}
+{const WM2=[],YM2=[],mk2=(a,x,z,sx,sz)=>a.push([x,.03,z,sx,.02,sz]);
+ HR.forEach(r=>{if(r.al)return;const cut=HX.filter(i=>i.A===r||i.B===r).map(i=>{const o=i.A===r?i.B:i.A,t=r.ax==='z'?i.z:i.x,g=i.sig?6.5:1;return[t-o.w/2-g,t+o.w/2+g]}).sort((p,q)=>p[0]-q[0]);
+  let a=r.a;const sg=[];cut.forEach(([p,q])=>{sg.push([a,p]);a=q});sg.push([a,r.b]);const h=r.w/2-.4;
+  sg.filter(([p,q])=>q-p>2).forEach(([p,q])=>{const m=(p+q)/2,l=q-p,L=(o,arr,wd)=>r.ax==='z'?mk2(arr,r.c+o,m,wd,l):mk2(arr,m,r.c+o,l,wd);
+   L(-.18,YM2,.12);L(.18,YM2,.12);L(-h,WM2,.15);L(h,WM2,.15);
+   if(r.w>=16)for(let t=p+3;t<q-4;t+=10)[-4,4].forEach(o=>r.ax==='z'?mk2(WM2,r.c+o,t+2,.12,4):mk2(WM2,t+2,r.c+o,4,.12))})});
+ // 有號誌路口：斑馬線與停止線
+ HX.filter(i=>i.sig).forEach(i=>[[i.A,i.B],[i.B,i.A]].forEach(([r,o])=>[-1,1].forEach(s=>{const h=r.w/2-.5,t=(r.ax==='z'?i.z:i.x)+s*(o.w/2+2.3),ts=t+s*3.2,sd=r.ax==='z'?s:-s;
+  for(let k=-h+.5;k<=h-.4;k+=1.1)r.ax==='z'?mk2(WM2,r.c+k,t,.5,3.4):mk2(WM2,t,r.c+k,3.4,.5);
+  r.ax==='z'?mk2(WM2,r.c+sd*h/2,ts,h,.4):mk2(WM2,ts,r.c+sd*h/2,.4,h)})));
+ inst(BOX,lam(0xe9e9e4),WM2);inst(BOX,lam(0xf2c200),YM2)}
+// 人行道／街廓：用所有道路邊界切成格子，不是道路的格子鋪人行道，靠路的邊蓋房子
+const SCH={x0:OX+178,x1:OX+330,z0:5,z1:215};
+{const bx=[OX-300,OX+390],bz=[-360,470];HR.forEach(r=>{const h=r.w/2;if(r.ax==='z'){bx.push(r.c-h,r.c+h);bz.push(r.a,r.b)}else{bz.push(r.c-h,r.c+h);bx.push(r.a,r.b)}});
+ const U=a=>[...new Set(a.map(v=>Math.round(v*100)/100))].sort((p,q)=>p-q),BX=U(bx),BZ=U(bz),SL=[],B2=[],T2=[],C2=[],S2=[],L2=[],H2=[];
+ for(let i=0;i<BX.length-1;i++)for(let j=0;j<BZ.length-1;j++){const x0=BX[i],x1=BX[i+1],z0=BZ[j],z1=BZ[j+1];if(onHL((x0+x1)/2,(z0+z1)/2))continue;
+  SL.push([(x0+x1)/2,.075,(z0+z1)/2,x1-x0,.15,z1-z0]);
+  const sch=x0>=SCH.x0-1&&x1<=SCH.x1+60&&z0>=SCH.z0-1&&z1<=SCH.z1+1;
+  [{al:'x',c:z0,i:1,a0:x0,a1:x1,o:[(x0+x1)/2,z0-1]},{al:'x',c:z1,i:-1,a0:x0,a1:x1,o:[(x0+x1)/2,z1+1]},{al:'z',c:x0,i:1,a0:z0,a1:z1,o:[x0-1,(z0+z1)/2]},{al:'z',c:x1,i:-1,a0:z0,a1:z1,o:[x1+1,(z0+z1)/2]}].forEach(e=>{
+   if(!onHL(e.o[0],e.o[1]))return;const P2=(a,p)=>e.al==='x'?[a,p]:[p,a],span=e.al==='x'?z1-z0:x1-x0;if(span<9)return;
+   const a0=e.a0+(e.al==='z'?Math.min(18,span/3):1.5),a1=e.a1-(e.al==='z'?Math.min(18,span/3):1.5);
+   for(let a=a0+5;a<a1;a+=15+rnd()*6)if(rnd()<.55){const[x,z]=P2(a,e.c+e.i*.9);T2.push([x,1.6,z,.18,3.2,.18]);const s=1.1+rnd()*.7;C2.push([x,3.6+s*.5,z,s*1.2,s,s*1.2,pick([0x3f7a3a,0x4d8a3c,0x356b33])])}
+   for(let a=a0+2;a<a1;a+=32){const[x,z]=P2(a,e.c+e.i*.45);L2.push([x,3.5,z,.08,7,.08]);const[hx,hz]=P2(a,e.c-e.i*.6);H2.push([hx,6.95,hz,e.al==='x'?.5:2.1,.18,e.al==='x'?2.1:.5])}
+   if(sch)return;
+   let p=a0;const dmax=Math.max(6,span/2-4.5);
+   while(p<a1-4){const w=Math.min(7+rnd()*8,a1-p),d=Math.min(9+rnd()*8,dmax),fl=rnd()<.8?3+Math.floor(rnd()*4):7+Math.floor(rnd()*8),h=fl*3.2+.5;
+    const[x,z]=P2(p+w/2,e.c+e.i*(3.6+d/2));B2.push([x,.15+h/2,z,e.al==='x'?w:d,h,e.al==='x'?d:w,pick(facade)]);
+    if(rnd()<.45){const n=3+Math.floor(rnd()*6),c=pick(scoC);for(let k=0;k<n&&.6+k*.8<w;k++){const[ox,oz]=P2(p+.6+k*.8,e.c+e.i*2.3);S2.push([ox,.63,oz,e.al==='x'?.5:1.7,.95,e.al==='x'?1.7:.5,k%3?pick(scoC):c])}}
+    p+=w}})}
+ inst(BOX,slabM,SL);inst(BOX,lam(0xffffff),S2);inst(CYL,lam(0x5a4632),T2);inst(new THREE.IcosahedronGeometry(1,0),lam(0xffffff,{flatShading:true}),C2);inst(CYL,lam(0x55595e),L2);inst(BOX,lampM,H2);
+ const g2=new THREE.BoxGeometry(1,1,1),c2=new Float32Array(B2.length*3);B2.forEach((b,i)=>{tc.setHex(b[6]);c2[i*3]=tc.r;c2[i*3+1]=tc.g;c2[i*3+2]=tc.b});g2.setAttribute('aCol',new THREE.InstancedBufferAttribute(c2,3));inst(g2,bmat,B2.map(b=>b.slice(0,6)));
+ // 學校：操場、圍牆、校門
+ part(scene,grass,[(SCH.x0+SCH.x1)/2+10,.16,(SCH.z0+SCH.z1)/2+10],[SCH.x1-SCH.x0-30,.02,SCH.z1-SCH.z0-40]);
+ part(scene,lam(0xb5523b),[(SCH.x0+SCH.x1)/2+10,.17,(SCH.z0+SCH.z1)/2+10],[SCH.x1-SCH.x0-50,.02,6]);
+ const fm=lam(0xdcd8cc),F2=[];for(let z=SCH.z0+6;z<SCH.z1-4;z+=3)if(Math.abs(z-110)>7)F2.push([SCH.x0+3.6,.9,z,.25,1.5,3]);for(let x=SCH.x0+3.6;x<SCH.x1;x+=3){F2.push([x,.9,SCH.z0+4,3,1.5,.25]);F2.push([x,.9,SCH.z1-4,3,1.5,.25])}inst(BOX,fm,F2);
+ part(scene,lam(0xe8e4da),[SCH.x1-12,8,110],[18,16,120]);
+ [103,117].forEach(z=>part(scene,lam(0x9a8f80),[SCH.x0+3.6,1.6,z],[1,3.2,1]))}
+// 路名牌
+function plate(t,w){const c=document.createElement('canvas');c.width=256;c.height=72;const x=c.getContext('2d');x.fillStyle='#1c4fa3';x.fillRect(0,0,256,72);x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(5,5,246,62);
+  x.fillStyle='#fff';x.font='900 '+(t.length>5?34:42)+'px "Noto Sans TC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,128,38);
+  return new THREE.Mesh(new THREE.PlaneGeometry(w||1.6,(w||1.6)*.28),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:DS,fog:true}))}
+HX.forEach(i=>{const px=i.x+i.A.w/2+1.2,pz=i.z-i.B.w/2-1.2;part(scene,lam(0x4b5056),[px,1.7,pz],[.08,3.4,.08],CYL);
+  if(i.A.n){const m=plate(i.A.n);m.position.set(px,3.1,pz);m.rotation.y=PI/2;scene.add(m)}if(i.B.n){const m=plate(i.B.n);m.position.set(px,2.65,pz);scene.add(m)}});
+{const m=plate('國立花蓮高級中學',3.2);m.position.set(SCH.x0+3.4,3.6,110);m.rotation.y=PI/2;scene.add(m);part(scene,lam(0x9a8f80),[SCH.x0+3.6,3.6,110],[.3,.5,14])}
+// 號誌：每個路口四個方向；南北向一組燈、東西向一組燈
+const SPH=new THREE.SphereGeometry(.24,12,8),HS=[];
+HX.filter(i=>i.sig).forEach(i=>{const M=()=>({r:bas(0x3a0d0a),y:bas(0x3a2a05),g:bas(0x06301a)}),ns=M(),ew=M();
+  [[0,i.A.w/2,i.B.w/2,ns],[PI,i.A.w/2,i.B.w/2,ns],[-PI/2,i.B.w/2,i.A.w/2,ew],[PI/2,i.B.w/2,i.A.w/2,ew]].forEach(([rot,a,b,L])=>{
+   const g=new THREE.Group(),pm=lam(0x4b5056),X=a+1.4,Z=b+2;g.position.set(i.x,0,i.z);g.rotation.y=rot;
+   part(g,pm,[X,3.1,Z],[.16,6.2,.16],CYL);const arm=Math.min(6,a+1);part(g,pm,[X-arm/2,6.1,Z],[arm,.14,.14]);part(g,lam(0x1c1f22),[X-arm+.6,5.6,Z],[2.2,.8,.5]);
+   [[L.r,-1.1],[L.y,-.4],[L.g,.3]].forEach(([m,dx])=>part(g,m,[X-arm+.6+dx,5.6,Z+.27],[1,1,1],SPH));scene.add(g)});
+  const L=(m,s)=>{m.r.color.setHex(s==='r'?0xff2a1a:0x3a0d0a);m.y.color.setHex(s==='y'?0xffb000:0x3a2a05);m.g.color.setHex(s==='g'?0x19e0a0:0x06301a)};
+  HS.push({x:i.x,z:i.z,ns:'g',set(s){this.ns=s;L(ns,s);L(ew,s==='r'?'g':'r')}})});
+const hsAt=(x,z)=>HS.find(h=>Math.abs(h.x-x)<1&&Math.abs(h.z-z)<1);
+HS.forEach(h=>h.set('g'));
 // two-stage left turn: waiting box + sign (shown only in that scenario)
 const tsG=new THREE.Group();scene.add(tsG);tsG.visible=false;
 {const c=document.createElement('canvas');c.width=256;c.height=317;const x=c.getContext('2d');
@@ -354,6 +426,10 @@ function truck(){const g=new THREE.Group();
   part(g,lam(0x2f6fb0),[0,1.6,4.4],[2.4,2.3,2.2]);part(g,glass,[0,2.1,5.52],[2.2,.9,.05]);
   part(g,lam(0xd9d9d4),[0,2.2,-1.1],[2.5,3.1,8.6]);part(g,lam(0x333333),[0,.6,0],[1.2,.3,10.6]);
   wheels(g,1.05,[4.2,-2.6,-3.9],.5);lights(g,5.52,.85,.75,1.05);return g}
+function scooter(col){const g=new THREE.Group(),b=lam(col);
+  part(g,b,[0,.55,0],[.5,.5,1.5]);part(g,b,[0,.95,.55],[.45,.55,.2]);part(g,lam(0x222222),[0,.88,-.2],[.4,.12,.7]);
+  part(g,lam(0x2b3550),[0,1.15,-.15],[.38,.5,.3]);part(g,lam(RP([0x2d6cdf,0xe8412c,0xf5f5f0])),[0,1.55,-.1],[.42,.5,.28]);part(g,lam(0xf2f2f2),[0,1.98,-.1],[.3,.3,.32]);
+  wheels(g,0,[-.55,.55],.25);lights(g,.78,.75,.001,.2);return g}
 function ped(h,shirt){const g=new THREE.Group(),k=h/1.7;
   part(g,lam(0x2b3550),[0,.42*k,0],[.32*k,.84*k,.22*k]);part(g,lam(shirt),[0,1.12*k,0],[.42*k,.6*k,.26*k]);
   part(g,lam(0xe0b899),[0,1.55*k,0],[.24*k,.26*k,.24*k]);part(g,lam(0x1b1b1b),[0,1.71*k,0],[.26*k,.08*k,.26*k]);return g}
@@ -491,7 +567,50 @@ const SCN=[
  tips:['機車在外側車道靠右行駛，不要騎在內側快車道。','轉彎前先減速，轉彎時不要再加油門。','試試看在不同天候下，從時速 40 公里煞停需要多長的距離。'],
  setup(){const cs=[0xf2f2f2,0x2d3e50,0xb03a2e,0x7f8c8d,0x1e6fb8,0xd4ac0d];
   [[2,[[2,240],[2,-400]],[30,150,300,470]],[-2,[[-2,-400],[-2,240]],[60,260,450]],[-6,[[-6,-400],[-6,240]],[180,520]]].forEach(([,pts,ss])=>{const pa=mkPath(pts);ss.forEach(s=>{const v=10+rnd()*3;actor({mesh:car(pick(cs)),path:pa,s,v,vt:v,wrap:true,label:'車流'})})})},
- done:null}
+ done:null},
+{id:'hl_left',hl:1,name:'中美路口直接左轉',tag:'花中附近・中美路 × 民權八街',
+ brief:'你在中美路往北的外側車道，要在民權八街路口直接左轉。民權八街西側常塞車；對向有一輛車停在路口等左轉，擋住了它後面的視線，放學時常有機車從那裡直衝過來。',
+ goal:'換到內側車道，在民權八街左轉，往西騎出 40 公尺。',start:[OX+6,110,0,8],
+ tips:['直接左轉前 30 公尺先打方向燈、換到內側車道。','對向有車擋住視線時，後面很可能有直行的機車，停在路口中央看清楚再轉。','左轉車要讓對向直行車，這是學校附近最常見的機車事故。'],
+ setup(S){hsAt(OX,0).set('g');
+  const w=actor({mesh:car(RP(CARC)),x:OX-2,z:-14,dx:0,dz:1,label:'對向等左轉的車'});w.blink='L';
+  [OX-14,OX-21,OX-28,OX-35].forEach(x=>actor({mesh:car(RP(CARC)),x,z:2.5,dx:1,dz:0,label:'民權八街塞車'}));
+  const m=actor({mesh:scooter(RP([0xc0392b,0xf2f2f2,0x2d6cdf])),path:mkPath([[OX-6,-150],[OX-6,430]]),v:12,vt:12,acc:3,dec:5,hl:1,hw:.4,label:'對向直行機車'});
+  m.ctl=meet(OX-6,-1,6,16,18,J(-.6,.4));S.haz=m;S.m=m},
+ haz:S=>Math.hypot(S.m.x-OX+6,S.m.z+1)<45,done:p=>p.x<OX-40&&Math.abs(p.z)<5},
+{id:'hl_right',hl:1,name:'民權路口右轉車',tag:'花中附近・民權路 × 民權八街',
+ brief:'上學時間，你在民權路往北的外側車道，要直行通過民權八街路口。內側車道有一輛接送學生的轎車，準備在路口右轉，方向燈可能很晚才打。',
+ goal:'直行通過民權八街路口，往北騎出 40 公尺。',start:[OX+176,95,0,8],
+ tips:['路口前不要和汽車並排，尤其是它的右前方，那是駕駛看不到的死角。','看到內側車道的車減速、車頭偏向右邊，就要準備它會右轉切過你的車道。','寧可放慢讓它先轉，也不要搶在它前面通過。'],
+ setup(S){hsAt(OX+170,0).set('g');
+  const pts=[[OX+172,170],[OX+172,14],...arc(OX+183.5,14,11.5,PI,1.5*PI,20).slice(1),[OX+330,2.5]];
+  const c=actor({mesh:car(RP([0xf2f2f2,0x7f8c8d,0x2d3e50])),path:mkPath(pts),s:J(40,50),v:10,vt:10,acc:2.5,dec:5,label:'右轉的接送車'});
+  c.ctl=meet(OX+176,9,5,14,10,J(-.35,.05));S.haz=c;S.c=c;S.bz=J(18,34)},
+ tick(S){if(!S.c.blink&&S.c.z<S.bz)S.c.blink='R'},
+ haz:S=>S.c.z<28&&S.c.x<OX+178,done:p=>p.z<-40&&Math.abs(p.x-OX-170)<8},
+{id:'hl_pickup',hl:1,name:'接送車違停開車門',tag:'花中附近・中美路南段路口',
+ brief:'放學時間，中美路往北的外側車道停了兩輛打雙黃燈的接送車，學生正在上下車。你得換到內側車道繞過去，內側車道後面還有車過來。',
+ goal:'繞過接送車，直行通過前方路口，往北騎出 40 公尺。',start:[OX+6,385,0,7],
+ tips:['換車道前先看後照鏡、打方向燈，確定後方沒有車再換。','經過停著的車，要保持一個車門寬的距離：駕駛座車門可能突然打開。','接送車附近常有學生突然走出來，要減速、準備煞車。'],
+ setup(S){hsAt(OX,220).set('g');const dz=RP([300,290]);S.dz=dz;
+  const d=withDoor(actor({mesh:car(RP([0xf2f2f2,0x2d3e50,0xc0392b])),x:OX+6.9,z:dz,dx:0,dz:-1,label:'開車門的接送車'}),0xf2f2f2);d.blink='H';S.haz=d;S.d1=d;
+  const e=actor({mesh:van(RP([0xe7e5df,0xd0d4d8])),x:OX+6.9,z:dz-24,dx:0,dz:-1,hl:2.45,hw:.95,label:'接送車'});e.blink='H';
+  actor({mesh:ped(1.6,0x2d6cdf),x:OX+8.9,z:dz-21,dx:1,dz:0,hl:.22,hw:.22,label:'學生'});
+  const b=actor({mesh:car(RP(CARC)),path:mkPath([[OX+2,470],[OX+2,-320]]),s:0,v:13,vt:13,cr:13,acc:2.5,dec:7,label:'內側車道的車'});
+  b.ctl=a=>{const ahead=a.z-P.z;if(Math.abs(P.x-(OX+2))<2.2&&ahead>0&&ahead<18){a.vt=Math.min(a.cr,P.v*.9);if(!a.hk&&ahead<10){a.hk=1;horn()}}else a.vt=a.cr};
+  S.dd=J(8,13);S.ds=J(1.4,2.2)},
+ tick(S,dt){if(!S.op&&P.x<OX+5.2&&P.z<S.dz+S.dd&&P.z>S.dz){S.op=1;S.hazT=S.t}if(S.op&&S.d1.door.th<1.1){S.d1.door.th=Math.min(1.1,S.d1.door.th+dt*S.ds);place(S.d1)}},
+ done:p=>p.z<180&&Math.abs(p.x-OX)<8},
+{id:'hl_alley',hl:1,name:'民德巷口衝出機車',tag:'花中附近・民權八街巷口',
+ brief:'你在民權八街往東騎，要經過民德一街、民德四街兩個沒有號誌的巷口。巷口被房子和路邊停車擋住，看不到巷子裡有沒有車。',
+ goal:'往東騎到民權路口前。',start:[OX+22,2.5,-PI/2,7],
+ tips:['經過巷口要減速，不要以為自己是大路就一定有路權。','巷口被房子或停車擋住時，眼睛先看巷子裡，手放在煞車上。','從巷子出來要停看聽；騎在大路上也要預防別人不停。'],
+ setup(S){[[OX+70,-4],[OX+83,-4]].forEach(([x,z])=>actor({mesh:car(RP(CARC)),x,z,dx:-1,dz:0,label:'路邊停車'}));
+  actor({mesh:van(RP([0xe7e5df,0x34495e])),x:OX+104,z:-3.9,dx:-1,dz:0,hl:2.45,hw:.95,label:'路邊廂型車'});
+  const pts=[[OX+110.5,-130],[OX+110.5,-8],...arc(OX+121,-8,10.5,PI,PI/2,14).slice(1),[OX+330,2.5]];
+  const m=actor({mesh:scooter(RP([0xf2c200,0x27ae60,0xe8412c])),path:mkPath(pts),s:J(60,72),v:7,vt:7,acc:3,dec:5,hl:1,hw:.4,label:'巷口衝出的機車'});
+  m.ctl=meet(OX+114,1,3.5,9,9,J(-.5,.3));S.haz=m;S.m=m},
+ haz:S=>S.m.z>-16,done:p=>p.x>OX+150&&Math.abs(p.z)<5}
 ];
 
 /* ---------- environments ---------- */
@@ -582,7 +701,7 @@ function readInput(dt){
 /* ---------- game ---------- */
 let SC=0,S=null;const LOG=[];
 function load(i){
-  SC=i;GEN++;if(typeof XR!=='undefined'){XR.sep0=null;XR.hs=0;XR.grip=false}actors.forEach(a=>scene.remove(a.mesh));actors.length=0;setLight('g');setLight2('r');slow.visible=false;tsG.visible=false;
+  SC=i;GEN++;if(typeof XR!=='undefined'){XR.sep0=null;XR.hs=0;XR.grip=false}actors.forEach(a=>scene.remove(a.mesh));actors.length=0;setLight('g');setLight2('r');slow.visible=false;tsG.visible=false;HS.forEach(h=>h.set('g'));
   const d=SCN[i];S={d,t:0,state:'ready',minD:1e9,hazT:null,brakeT:null,vmax:0,over:0,rec:[],rt:0,shake:0};rpStop();$('big').textContent='';
   Object.assign(P,{x:d.start[0],z:d.start[1],yaw:d.start[2],v:d.start[3]?d.start[3]+J(-1,1):0,steer:0});S.spots=[];S.sg={odo:0,side:null,onT:0,onO:0,tr:null,lane:null,ev:[],lastEnd:-99,cf:0};ks=0;
   d.setup(S);applyEnv();syncRig();
@@ -592,7 +711,7 @@ function go(){if(W.on){toast('觀看中，請在對方的裝置操作','info');r
 function pause(){if(S.state==='run'){S.state='pause';$('big').textContent='暫停';card()}else if(S.state==='pause'){S.state='run';$('big').textContent='';card()}}
 function restart(){if(W.on)return;load(SC)}
 function next(){if(W.on)return;load((SC+1)%SCN.length)}
-const onRoad=(x,z)=>RX.some(r=>Math.abs(x-r)<HW-.3&&z>Z0&&z<Z1)||RZ.some(r=>Math.abs(z-r)<HW-.3&&x>X0&&x<X1);
+const onRoad=(x,z)=>x>700?onHL(x,z,.3):RX.some(r=>Math.abs(x-r)<HW-.3&&z>Z0&&z<Z1)||RZ.some(r=>Math.abs(z-r)<HW-.3&&x>X0&&x<X1);
 function obb(px,pz,a){const rx=px-a.x,rz=pz-a.z,al=rx*a.dx+rz*a.dz,sd=rx*a.dz-rz*a.dx;return Math.hypot(Math.max(Math.abs(al)-a.hl,0),Math.max(Math.abs(sd)-a.hw,0))}
 function seg(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1],t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz),0,1);return Math.hypot(px-a[0]-vx*t,pz-a[1]-vz*t)}
 function dist(a,x,z){let d=obb(x,z,a);
@@ -633,6 +752,8 @@ function sgGrade(side,sn,minO,minT){if(!sn||!sn.side)return'none';if(sn.side!==s
 function sgMsg(kind,side,g){const w=SN[side]+(kind==='turn'?'轉':'切換車道');
   return g==='ok'?w+'有打方向燈':g==='late'?w+'方向燈太晚打'+(kind==='turn'?'（應在 30 公尺或 3 秒前）':'（應提早 1 秒以上）'):g==='wrong'?w+'卻打了'+(side==='L'?'右':'左')+'方向燈':w+'沒打方向燈'}
 function laneInfo(){const yy=((P.yaw%PI)+PI)%PI;
+  if(P.x>700){for(const r of HR){if(r.w<10||!hrIn(r,P.x,P.z))continue;if(HX.some(i=>(i.A===r||i.B===r)&&Math.abs((r.ax==='z'?P.z-i.z:P.x-i.x))<(i.A===r?i.B:i.A).w/2+5))return null;
+    if(r.ax==='z'&&(yy<.45||yy>PI-.45))return{id:'h'+r.n,off:P.x-r.c,ax:'x'};if(r.ax==='x'&&Math.abs(yy-PI/2)<.45)return{id:'h'+r.n,off:P.z-r.c,ax:'z'}}return null}
   for(const r of RX)if(Math.abs(P.x-r)<HW&&RZ.every(z=>Math.abs(P.z-z)>9)&&(yy<.45||yy>PI-.45))return{id:'x'+r,off:P.x-r,ax:'x'};
   for(const r of RZ)if(Math.abs(P.z-r)<HW&&RX.every(x=>Math.abs(P.x-x)>9)&&Math.abs(yy-PI/2)<.45)return{id:'z'+r,off:P.z-r,ax:'z'};return null}
 function sigUpd(dt){const G=S.sg;G.odo+=P.v*dt;
@@ -687,6 +808,8 @@ const NAV={
  right:()=>['↑ 直行通過路口',P.z+200],brake:()=>['↑ 跟著前車直行',P.z+60],oncoming:()=>['↑ 直行通過路口',P.z+200],
  twostage:S=>!S.boxed?['↑ 直行進入右前方待轉區',Math.hypot(P.x-5.7,P.z+3)]:!S.ew?['■ 在待轉區等橫向綠燈',null]:['↰ 左轉往西',P.x+40],
  free:()=>['自由騎乘',null],
+ hl_left:()=>P.z>12&&P.x>OX+4&&P.yaw<.5?['← 先打左方向燈，換到內側車道',P.z-9]:P.x>OX-2&&P.yaw<.8?['↰ 民權八街左轉',Math.hypot(P.x-OX,P.z)]:['↑ 往西騎',P.x-OX+40],
+ hl_right:()=>['↑ 直行通過民權八街路口',P.z+40],hl_pickup:()=>['↑ 繞過接送車，直行通過路口',P.z-180],hl_alley:()=>['→ 沿民權八街往東',OX+150-P.x],
  prac:S=>{const st=S.steps&&S.steps[S.pr];return st?[(S.pr+1)+'/'+S.steps.length+' '+st.t+(pHint(st)?'（'+pHint(st)+'）':''),null]:['練習完成',null]}};
 function nav(){const el=$('nav');if(S.state!=='run'&&S.state!=='pause'){el.textContent='';return}
   const n=(NAV[S.d.id]||(()=>['',null]))(S);el.innerHTML=esc(n[0])+(n[1]!=null?`<i>${Math.max(0,Math.round(n[1]))} m</i>`:'')}
@@ -728,10 +851,14 @@ function drawRP(){const c=$('rp');if(!c||!S.rec.length)return;const F=S.rec;let 
   let cx=f.p[0],cz=f.p[1];const hz=f.a.find(a=>a[6]);if(hz&&Math.hypot(hz[0]-cx,hz[1]-cz)<30){cx=(cx+hz[0])/2;cz=(cz+hz[1])/2}
   const k=W/60,X=v=>(v-cx)*k+W/2,Z=v=>(v-cz)*k+H/2;
   x.fillStyle='#596052';x.fillRect(0,0,W,H);x.fillStyle='#3a3d41';
-  RX.forEach(r=>x.fillRect(X(r-HW),0,HW*2*k,H));RZ.forEach(r=>x.fillRect(0,Z(r+HW),W,HW*2*k));
+  if(S.d.hl){HR.forEach(r=>r.ax==='z'?x.fillRect(X(r.c-r.w/2),Z(r.a),r.w*k,(r.b-r.a)*k):x.fillRect(X(r.a),Z(r.c-r.w/2),(r.b-r.a)*k,r.w*k));
+    x.lineWidth=Math.max(1,.15*k);x.strokeStyle='#f2c200';x.beginPath();HR.forEach(r=>{if(r.al)return;r.ax==='z'?(x.moveTo(X(r.c),Z(r.a)),x.lineTo(X(r.c),Z(r.b))):(x.moveTo(X(r.a),Z(r.c)),x.lineTo(X(r.b),Z(r.c)))});x.stroke();
+    x.fillStyle='#3a3d41';HX.forEach(i=>x.fillRect(X(i.x-i.A.w/2),Z(i.z-i.B.w/2),i.A.w*k,i.B.w*k));x.fillStyle='rgba(255,255,255,.75)';x.font='700 12px "Noto Sans TC",sans-serif';
+    HX.forEach(i=>{if(i.A.n)x.fillText(i.A.n,X(i.x+i.A.w/2+1),Z(i.z+i.B.w/2+14));if(i.B.n)x.fillText(i.B.n,X(i.x+i.A.w/2+14),Z(i.z-i.B.w/2-2))})}
+  else{RX.forEach(r=>x.fillRect(X(r-HW),0,HW*2*k,H));RZ.forEach(r=>x.fillRect(0,Z(r+HW),W,HW*2*k));
   x.lineWidth=Math.max(1,.15*k);x.strokeStyle='#f2c200';x.setLineDash([]);x.beginPath();RX.forEach(r=>{x.moveTo(X(r),0);x.lineTo(X(r),H)});RZ.forEach(r=>{x.moveTo(0,Z(r));x.lineTo(W,Z(r))});x.stroke();
   x.strokeStyle='rgba(255,255,255,.6)';x.setLineDash([4*k,6*k]);x.beginPath();RX.forEach(r=>[-4,4].forEach(o=>{x.moveTo(X(r+o),0);x.lineTo(X(r+o),H)}));RZ.forEach(r=>[-4,4].forEach(o=>{x.moveTo(0,Z(r+o));x.lineTo(W,Z(r+o))}));x.stroke();x.setLineDash([]);
-  RX.forEach(r=>RZ.forEach(z=>{x.fillStyle='#3a3d41';x.fillRect(X(r-HW),Z(z-HW),HW*2*k,HW*2*k)}));
+  RX.forEach(r=>RZ.forEach(z=>{x.fillStyle='#3a3d41';x.fillRect(X(r-HW),Z(z-HW),HW*2*k,HW*2*k)}))}
   if(S.d.id==='twostage'){x.strokeStyle='#fff';x.lineWidth=2;x.strokeRect(X(3.6),Z(-5.6),4.2*k,5.2*k)}
   const tr=(n,col,w)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();for(let j=0;j<=n;j++){const q=F[j].p;j?x.lineTo(X(q[0]),Z(q[1])):x.moveTo(X(q[0]),Z(q[1]))}x.stroke()};
   tr(F.length-1,'rgba(245,196,0,.25)',2);tr(i,'#f5c400',3);
@@ -783,7 +910,7 @@ $('copy').onclick=()=>{const csv=['編號,情境,天候,結果,星等,察覺時�
 addEventListener('claude:export',e=>e.detail.setRows('#log',LOG.map(r=>({'#':r.n,'情境':r.sc,'天候':r.env,'結果':r.res,'星等':r.st||'','察覺時間':r.pt||'','察覺分數':r.ps||'','方向燈':r.sg||'','反應時間':r.rt,'最近距離':r.md,'最高時速':r.vm}))));
 
 /* ---------- UI ---------- */
-$('list').innerHTML=SCN.map((d,i)=>`<button class="sc" data-i="${i}"><b>${i+1}. ${d.name}${d.done&&!d.prac?'<span class="st"></span>':''}</b><span>${d.tag}</span></button>`).join('');
+$('list').innerHTML=SCN.map((d,i)=>(d.hl&&!SCN[i-1].hl?'<div class="grp">花中附近（民權路一帶實際路口）</div>':'')+`<button class="sc" data-i="${i}"><b>${i+1}. ${d.name}${d.done&&!d.prac?'<span class="st"></span>':''}</b><span>${d.tag}</span></button>`).join('');
 document.querySelectorAll('.sc').forEach(b=>b.onclick=()=>{if(W.on){toast('觀看中，請在對方的裝置選情境','info');return}load(+b.dataset.i);stage.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
 $('envs').innerHTML=Object.entries(ENV).map(([k,e])=>`<button data-k="${k}">${e.name}</button>`).join('');
 document.querySelectorAll('#envs button').forEach(b=>b.onclick=()=>{ENVK=b.dataset.k;applyEnv();if(ENV[ENVK].grip<1)toast('路面濕滑，煞車距離變長','info')});
@@ -1054,7 +1181,7 @@ function wState(d){if(!okN(d.p,5)||!okN(d.h,2)||!Number.isInteger(d.sc)||!SCN[d.
   if(d.g!==W.gen||d.sc!==SC){W.gen=d.g;ENVK=d.env;load(d.sc);W.jump=true;W.rt=-1}else if(d.env!==ENVK){ENVK=d.env;applyEnv()}
   W.tgt=d;const st=['ready','count','run','pause'].includes(d.st)?d.st:d.st==='end'?S.state:'ready';if(S.state!==st&&S.state!=='end'){S.state=st;card()}
   S.t=+d.t||0;$('big').textContent=String(d.big||'').slice(0,4);S.sg.side=d.sg==='L'||d.sg==='R'?d.sg:null;setLight(LC(d.L[0]));setLight2(LC(d.L[1]));
-  d.A.forEach((r,i)=>{const a=actors[i];if(!a||!Array.isArray(r)||!okN([r[0],r[1],r[2],r[3],r[5]],5))return;a.blink=r[4]==='L'||r[4]==='R'?r[4]:null;const u=a.mesh.userData;if(u.tail)u.tail.color.setHex(r[5]&0xffffff)});
+  d.A.forEach((r,i)=>{const a=actors[i];if(!a||!Array.isArray(r)||!okN([r[0],r[1],r[2],r[3],r[5]],5))return;a.blink=r[4]==='L'||r[4]==='R'||r[4]==='H'?r[4]:null;const u=a.mesh.userData;if(u.tail)u.tail.color.setHex(r[5]&0xffffff)});
   // 用收到的位置自己記錄事故重建回放
   if(S.state==='run'&&S.t-W.rt>=.1){W.rt=S.t;actors.forEach(a=>{a.dx=Math.sin(a.mesh.rotation.y);a.dz=Math.cos(a.mesh.rotation.y)});rec()}
   return true}
@@ -1092,7 +1219,7 @@ function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now; // 頭戴裝
   if(!W.on&&S.state==='count'){const p=Math.ceil(S.cd);S.cd-=dt;const q=Math.ceil(S.cd);if(q!==p&&q>0)beep(520);$('big').textContent=q>0?q:'';
     if(S.cd<=0){S.state='run';beep(880);toast('出發！','info');card()}}
   if(S.shake>0)S.shake=Math.max(0,S.shake-dt);
-  const b=Math.floor(now/330)%2;actors.forEach(a=>{if(!a.blink)return;const u=a.mesh.userData,m=a.blink==='L'?u.sL:u.sR;m.color.setHex(b?0xffa000:0x4a3000)});
+  const b=Math.floor(now/330)%2;actors.forEach(a=>{if(!a.blink)return;const u=a.mesh.userData;if(!u.sL)return;const c=b?0xffa000:0x4a3000;if(a.blink!=='R')u.sL.color.setHex(c);if(a.blink!=='L')u.sR.color.setHex(c)});
   if(rain.visible){const p=rgeo.attributes.position.array,rn=XR.on?600:RN;for(let i=0;i<rn;i++){let y=p[i*6+1]-20*dt;if(y<0)y+=22;p[i*6+1]=y;p[i*6+4]=y+.45}rgeo.attributes.position.needsUpdate=true}
   {const G=S.sg,bl=G&&G.side&&Math.floor(now/360)%2===0;['L','R'].forEach(k=>{const on=G&&G.side===k;$('ti'+k).className='ti'+(on?bl?' on':' arm':'');sgM[k].color.setHex(on&&bl?0x19e07a:0x0d2a18)});
    if(G&&G.side&&bl!==S.blk&&S.state!=='end')tone(bl?1900:1500,'square',.015,0,.02);S.blk=bl}
