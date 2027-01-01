@@ -146,6 +146,7 @@ ul.ck{list-style:none;padding:0;margin:4px 0 10px}ul.ck li{margin:2px 0}ul.ck li
       <label class="chk"><input id="vr2" type="checkbox">雙手龍頭模式：兩手像握龍頭一樣轉動來轉向</label>
       <label class="chk"><input id="vrtun" type="checkbox" checked>隧道視野：轉彎或高速時視野邊緣變暗，減少暈眩</label>
       <label class="row" style="grid-template-columns:8.5em minmax(0,1fr)">轉向靈敏度<select id="vrsens"><option value="0">低（預設）</option><option value="1">中</option><option value="2">高</option></select></label>
+      <label class="row" style="grid-template-columns:8.5em minmax(0,1fr)">龍頭距離<select id="vrreach"><option value="0">近（預設）</option><option value="1">中</option><option value="2">遠</option></select></label>
       <p class="note" id="vrNote"></p>
       <h2>同步觀看</h2>
       <p class="note">戴 VR 眼鏡（或正在騎的電腦）按「取得代碼」。另一台電腦打開同一個網址，輸入六位數代碼，就能同步看到騎乘畫面、結果與紀錄。</p>
@@ -793,8 +794,8 @@ $('rnd').onclick=()=>{const ids=SCN.map((d,i)=>i).filter(i=>SCN[i].done&&!SCN[i]
 stars();new ResizeObserver(layout).observe(stage);document.addEventListener('fullscreenchange',layout);
 
 /* ---------- WebXR：Meta Quest VR（所有情境） ---------- */
-const XR={sens:0,hs:0,sep0:null,ok:false,on:false,two:false,tun:true,fps:false,th:0,fo:0,tn:0,ls:'',et:0,rc:0,hv:-1,prev:{},fc:0,ft:0,fpsv:0,ha:0};
-try{const v=localStorage.getItem('trisim-vrsens2');if(v!=null)XR.sens=clamp(+v|0,0,2);XR.two=localStorage.getItem('trisim-vr2')==='1';XR.tun=localStorage.getItem('trisim-vrtun')!=='0'}catch(_){}
+const XR={reach:0,sens:0,hs:0,sep0:null,ok:false,on:false,two:false,tun:true,fps:false,th:0,fo:0,tn:0,ls:'',et:0,rc:0,hv:-1,prev:{},fc:0,ft:0,fpsv:0,ha:0};
+try{const r=localStorage.getItem('trisim-vrreach');if(r!=null)XR.reach=clamp(+r|0,0,2);const v=localStorage.getItem('trisim-vrsens2');if(v!=null)XR.sens=clamp(+v|0,0,2);XR.two=localStorage.getItem('trisim-vr2')==='1';XR.tun=localStorage.getItem('trisim-vrtun')!=='0'}catch(_){}
 R.xr.enabled=true;R.xr.setReferenceSpaceType('local');R.xr.setFramebufferScaleFactor(.9);
 const xrig=new THREE.Group();xrig.position.y=1.42;rig.add(xrig);
 const xcam=new THREE.PerspectiveCamera(70,1,.05,320);xrig.add(xcam);
@@ -832,14 +833,25 @@ const ctl=[0,1].map(i=>{const c=R.xr.getController(i);xrig.add(c);
 // 徒手模式：儀表兩側的方向燈按鈕，用手指碰一下
 const pokeM={L:bas(0x1d5a3a),R:bas(0x1d5a3a),P:bas(0xd9822b)},poke={L:part(rig,pokeM.L,[-.1,1.15,-.7],[.08,.025,.08]),R:part(rig,pokeM.R,[.1,1.15,-.7],[.08,.025,.08]),P:part(rig,pokeM.P,[0,1.28,-.78],[.07,.025,.07])};
 const hsp=[0,1].map(i=>{const h=R.xr.getHand(i);xrig.add(h);return h});
+const JG=new THREE.SphereGeometry(1,8,6),JM=new THREE.MeshBasicMaterial({color:0xe8c4a8}),JT=new THREE.MeshBasicMaterial({color:0x19e07a}),JB=new THREE.LineBasicMaterial({color:0xe8c4a8});
+const FING=['thumb','index-finger','middle-finger','ring-finger','pinky-finger'],FSEG=['metacarpal','phalanx-proximal','phalanx-intermediate','phalanx-distal','tip'];
+function handVis(){for(const h of hsp){const J=h.joints;if(!J||!J['wrist'])continue;
+  if(!h.userData.dec){let all=true;for(const k in J){const j=J[k];if(j.userData.s)continue;const tip=k==='index-finger-tip',m=new THREE.Mesh(JG,tip?JT:JM);m.scale.setScalar(tip?.011:k.endsWith('tip')?.008:.009);j.add(m);j.userData.s=m}
+    // 手指骨架連線
+    if(!h.userData.ln){const pos=new Float32Array(FING.length*5*6),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));const ln=new THREE.LineSegments(g,JB);ln.frustumCulled=false;h.add(ln);h.userData.ln=ln}h.userData.dec=Object.keys(J).length>=25}
+  const ln=h.userData.ln;if(!ln)continue;const a=ln.geometry.attributes.position.array;let n=0;
+  for(const f of FING){let prev=J['wrist'];for(const sg of FSEG){const j=J[f==='thumb'&&sg==='phalanx-intermediate'?'':f+'-'+sg];if(!j)continue;if(prev){a.set([prev.position.x,prev.position.y,prev.position.z,j.position.x,j.position.y,j.position.z],n);n+=6}prev=j}}
+  ln.geometry.setDrawRange(0,n/3);ln.geometry.attributes.position.needsUpdate=true}}
 // 轉向靈敏度：低／中／高。雙手模式為轉到底的角度，搖桿為最大轉向
 const SENS=[{n:'低',a:1.1,k:.5},{n:'中',a:.8,k:.7},{n:'高',a:.55,k:.9}];poke.L.visible=poke.R.visible=poke.P.visible=false;
 const ray=new THREE.Raycaster(),_v=new THREE.Vector3(),_q=new THREE.Quaternion(),_e=new THREE.Euler();
 function pulse(hand,s,ms){ctl.forEach(c=>{const src=c.userData.src;if(!src||!src.gamepad||(hand&&src.handedness!==hand))return;const h=src.gamepad.hapticActuators;try{if(h&&h[0])h[0].pulse(s,ms)}catch(_){}})}
 function recenter(){const p=xcam.position;_e.setFromQuaternion(xcam.quaternion,'YXZ');const y=_e.y;
-  xrig.rotation.y=-y;_v.copy(p).applyAxisAngle(new THREE.Vector3(0,1,0),-y);xrig.position.set(-_v.x,1.42-_v.y,-_v.z)}
-function xrSave(){try{localStorage.setItem('trisim-vrsens2',XR.sens);localStorage.setItem('trisim-vr2',XR.two?'1':'0');localStorage.setItem('trisim-vrtun',XR.tun?'1':'0')}catch(_){}
-  const a=$('vr2'),b=$('vrtun'),c=$('vrsens');if(a)a.checked=XR.two;if(b)b.checked=XR.tun;if(c)c.value=XR.sens}
+  xrig.rotation.y=-y;_v.copy(p).applyAxisAngle(new THREE.Vector3(0,1,0),-y);const f=REACH[XR.reach].z;xrig.position.set(-_v.x,1.42-_v.y,-f-_v.z);xrig.updateMatrixWorld(true)}
+// 龍頭距離：把坐姿往前移，龍頭更靠近身體（近／中／遠）
+const REACH=[{n:'近',z:.2},{n:'中',z:.1},{n:'遠',z:0}];
+function xrSave(){try{localStorage.setItem('trisim-vrreach',XR.reach);localStorage.setItem('trisim-vrsens2',XR.sens);localStorage.setItem('trisim-vr2',XR.two?'1':'0');localStorage.setItem('trisim-vrtun',XR.tun?'1':'0')}catch(_){}
+  const a=$('vr2'),b=$('vrtun'),c=$('vrsens'),e=$('vrreach');if(a)a.checked=XR.two;if(b)b.checked=XR.tun;if(c)c.value=XR.sens;if(e)e.value=XR.reach}
 async function xrEnter(){audioInit();if(!navigator.xr){toast('這個瀏覽器不支援 VR','bad');return}
   let pd=false;try{pd=localStorage.getItem('trisim-prac')==='1'}catch(_){}
   if(!pd&&SC!==0){load(0);toast('第一次進入 VR，先做操作練習','info')}else if(S.state!=='ready')load(SC);
@@ -855,7 +867,7 @@ async function xrEnter(){audioInit();if(!navigator.xr){toast('這個瀏覽器不
 function xrEnv(){const e=ENV[ENVK];scene.fog.far=BU.uFar.value=Math.min(e.fog[1],300);rgeo.setDrawRange(0,(XR.on?600:RN)*2)}
 function xrExit(){if(!XR.on)return;XR.on=false;R.autoClear=false;vrB.visible=PM.m.visible=PH.m.visible=PG.m.visible=fadeS.visible=tunS.visible=false;
   rgeo.setDrawRange(0,RN*2);applyEnv();layout();if(S.state==='run'||S.state==='count')load(SC);else card()}
-function xrInput(dt){const H={};
+function xrInput(dt){const H={};handVis();
   const B={};for(const c of ctl){const s=c.userData.src;if(!s)continue;if(c.userData.bare)B[s.handedness]=c;else if(s.gamepad)H[s.handedness]={c,g:s.gamepad}}
   XR.bare=!H.left&&!H.right&&!!(B.left||B.right);poke.L.visible=poke.R.visible=poke.P.visible=XR.bare;
   if(XR.bare){// 徒手：雙手像握龍頭轉向，右手捏合＝油門，左手捏合＝煞車，手指碰儀表兩側＝方向燈
@@ -906,7 +918,7 @@ function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);
 function wrapT(x,s,w){const o=[];let l='';for(const ch of s){if(l&&x.measureText(l+ch).width>w){o.push(l);l=ch}else l+=ch}if(l)o.push(l);return o}
 function txt(x,s,a,b,sz,col,wt){x.font=(wt||'')+' '+sz+'px '+FF;x.fillStyle=col;x.fillText(s,a,b)}
 function drawMain(){const P_=PM,x=P_.x,W=P_.pw,Hh=P_.ph,d=S.d,st=S.state;
-  const key=[st,XR.hv,XR.two,XR.tun,XR.bare,XR.sens,S.t,SC,ENVK].join('|');if(key===P_.key)return;P_.key=key;
+  const key=[st,XR.hv,XR.two,XR.tun,XR.bare,XR.sens,XR.reach,S.t,SC,ENVK].join('|');if(key===P_.key)return;P_.key=key;
   x.clearRect(0,0,W,Hh);x.fillStyle='rgba(20,22,26,.92)';rr(x,0,0,W,Hh,28);x.fill();x.strokeStyle='#3a3f46';x.lineWidth=3;x.stroke();x.textBaseline='alphabetic';
   const btns=[];let y;
   if(st==='ready'){txt(x,d.tag+'・'+ENV[ENVK].name,40,64,26,'#f5c518');txt(x,(SC+1)+'. '+d.name,40,120,46,'#fff','bold');
@@ -918,7 +930,7 @@ function drawMain(){const P_=PM,x=P_.x,W=P_.pw,Hh=P_.ph,d=S.d,st=S.state;
     if(SH.code)txt(x,'同步觀看代碼 '+showC(SH.code)+'（'+SH.v.size+' 人）',40,y+10,26,'#9fe3b5');
     btns.push(['開始騎乘','go',1],['雙手龍頭：'+(XR.two?'開':'關'),'two'],['隧道視野：'+(XR.tun?'開':'關'),'tun'],['離開 VR','exit'])}
   else if(st==='pause'){txt(x,'已暫停',40,130,60,'#fff','bold');txt(x,'休息一下，準備好再繼續。覺得頭暈就先離開 VR。',40,200,28,'#d6dae0');
-    btns.push(['繼續','resume',1],['重來','restart'],['靈敏度：'+SENS[XR.sens].n,'sens'],['離開 VR','exit'])}
+    btns.push(['繼續','resume',1],['重來','restart'],['靈敏度：'+SENS[XR.sens].n,'sens'],['龍頭：'+REACH[XR.reach].n,'reach'],['離開 VR','exit'])}
   else if(st==='end'){const L=LOG[LOG.length-1],ok=S.res==='ok';txt(x,d.name+'・'+ENV[ENVK].name,40,60,26,'#f5c518');
     txt(x,L.res+(S.near?'（驚險）':''),40,118,44,ok?'#5fd08a':'#ff6b5b','bold');
     if(S.stars!=null){for(let i=0;i<3;i++)txt(x,'★',846+i*52,118,46,i<S.stars?'#f5c518':'#4a4f57','bold');
@@ -930,7 +942,7 @@ function drawMain(){const P_=PM,x=P_.x,W=P_.pw,Hh=P_.ph,d=S.d,st=S.state;
     txt(x,'反應 '+L.rt+'　最近距離 '+L.md+'　最高時速 '+L.vm,40,y+50,25,'#d6dae0');
     {let ty=y+104;txt(x,'這個情境要注意',40,ty,25,'#fff','bold');ty+=40;x.font='23px '+FF;const ls=d.tips.flatMap(t=>wrapT(x,'・'+t,950));ls.slice(0,Math.max(0,Math.floor((Hh-150-ty)/33)+1)).forEach(l=>{txt(x,l,40,ty,23,'#c9ced6');ty+=33})}
     btns.push(['再試一次','go',1],['下一個情境','next'],['雙手龍頭：'+(XR.two?'開':'關'),'two'],['離開 VR','exit'])}
-  const bw=st==='pause'?[200,200,280,200]:st==='ready'?[230,250,240,180]:[230,250,240,180],gap=20;let bx=40;P_.btn=[];
+  const bw=st==='pause'?[150,150,210,190,180]:st==='ready'?[230,250,240,180]:[230,250,240,180],gap=20;let bx=40;P_.btn=[];
   // 開始前可以換情境
   if(st==='ready'){const ny=Hh-210;btns.push(['◀ 上一個','prev',0,40,ny,180],['天候：'+ENV[ENVK].name,'env',0,240,ny,270],['靈敏度：'+SENS[XR.sens].n,'sens',0,530,ny,270],['下一個 ▶','next',0,820,ny,180])}
   btns.forEach((b,i)=>{const w=b[5]||bw[i],by=b[4]!=null?b[4]:Hh-118,hv=XR.hv===i;if(b[3]!=null)bx=b[3];x.fillStyle=b[2]?(hv?'#ffe066':'#f5c518'):(hv?'#4a5058':'#2e3339');rr(x,bx,by,w,80,16);x.fill();
@@ -953,6 +965,7 @@ function drawMsg(){const te=$('toast'),big=$('big').textContent,tOn=/^on/.test(t
     txt(x,s.length>18?s.slice(0,18)+'…':s,400,138,44,'#fff','bold')}x.textAlign='left';PG.t.needsUpdate=true}
 function uiAct(a){if(a==='go')go();else if(a==='resume')pause();else if(a==='restart'){restart()}
   else if(a==='two'){XR.two=!XR.two;xrSave()}else if(a==='tun'){XR.tun=!XR.tun;xrSave()}
+  else if(a==='reach'){XR.reach=(XR.reach+1)%3;xrSave();recenter();XR.sep0=null}
   else if(a==='sens'){XR.sens=(XR.sens+1)%3;xrSave()}
   else if(a==='env'){const ks=Object.keys(ENV);ENVK=ks[(ks.indexOf(ENVK)+1)%ks.length];applyEnv();xrEnv();if(ENV[ENVK].grip<1)toast('路面濕滑，煞車距離變長','info')}
   else if(a==='next'||a==='prev'){load((SC+(a==='next'?1:-1)+SCN.length)%SCN.length)}
@@ -980,7 +993,7 @@ function xrFrame(dt,now){
   R.setClearColor(sky);R.render(scene,xcam);
   XR.fc++;if(now-XR.ft>500){XR.fpsv=XR.fc*1000/(now-XR.ft);XR.fc=0;XR.ft=now}}
 {const n=$('vrNote');if(n)n.textContent='要用 VR，請用 Meta Quest 瀏覽器開啟這個頁面（網址須為 HTTPS）。所有情境都能進入 VR。';
- $('vrsens').value=XR.sens;$('vrsens').onchange=e=>{XR.sens=+e.target.value;xrSave()};$('vr2').checked=XR.two;$('vrtun').checked=XR.tun;$('vr2').onchange=e=>{XR.two=e.target.checked;xrSave()};$('vrtun').onchange=e=>{XR.tun=e.target.checked;xrSave()};
+ $('vrsens').value=XR.sens;$('vrreach').value=XR.reach;$('vrreach').onchange=e=>{XR.reach=+e.target.value;xrSave();if(XR.on)recenter()};$('vrsens').onchange=e=>{XR.sens=+e.target.value;xrSave()};$('vr2').checked=XR.two;$('vrtun').checked=XR.tun;$('vr2').onchange=e=>{XR.two=e.target.checked;xrSave()};$('vrtun').onchange=e=>{XR.tun=e.target.checked;xrSave()};
  if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(v=>{XR.ok=!!v;if(v&&n)n.textContent='這個瀏覽器支援 VR：選好情境，按「進入 VR」；在 VR 裡也能換情境。如果被擋下，請改用獨立網頁版。';if(S)card()}).catch(()=>{})}
 
 /* ---------- 同步觀看：VR 眼鏡（或騎乘的電腦）把畫面狀態傳給另一台電腦，作法同校園導覽 ---------- */
