@@ -375,6 +375,13 @@ function plate(t,w){const c=document.createElement('canvas');c.width=256;c.heigh
   return new THREE.Mesh(new THREE.PlaneGeometry(w||1.6,(w||1.6)*.28),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:DS,fog:true}))}
 HX.forEach(i=>{const px=i.x+i.A.w/2+1.2,pz=i.z-i.B.w/2-1.2;part(scene,lam(0x4b5056),[px,1.7,pz],[.08,3.4,.08],CYL);
   if(i.A.n){const m=plate(i.A.n);m.position.set(px,3.1,pz);m.rotation.y=PI/2;scene.add(m)}if(i.B.n){const m=plate(i.B.n);m.position.set(px,2.65,pz);scene.add(m)}});
+// 校門前（民權路）：行人穿越道、「慢」字、學校警告標誌、校門口的學生
+{const Wg=[];for(let k=-7.3;k<=7.3;k+=1.1)Wg.push([OX+170+k,.03,110,.5,.02,3.6]);inst(BOX,lam(0xe9e9e4),Wg);
+ [[OX+176,136,0],[OX+164,84,PI]].forEach(([x,z,r])=>{const m=new THREE.Mesh(slow.geometry,slow.material);m.rotation.x=-PI/2;m.rotation.z=r;m.position.set(x,.05,z);scene.add(m)});
+ const c=document.createElement('canvas');c.width=200;c.height=200;const y=c.getContext('2d');y.translate(100,100);y.rotate(PI/4);y.fillStyle='#f2c200';y.fillRect(-64,-64,128,128);y.strokeStyle='#111';y.lineWidth=8;y.strokeRect(-58,-58,116,116);y.rotate(-PI/4);
+ y.fillStyle='#111';y.font='900 40px "Noto Sans TC",sans-serif';y.textAlign='center';y.textBaseline='middle';y.fillText('學校',0,-18);y.fillText('慢行',0,26);
+ const tx=new THREE.CanvasTexture(c);[[OX+179,150,0],[OX+161,70,PI]].forEach(([x,z,r])=>{part(scene,lam(0x4b5056),[x,1.5,z],[.08,3,.08],CYL);const m=new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.2),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:DS,fog:true}));m.position.set(x,3.2,z+(r?-.05:.05));m.rotation.y=r;scene.add(m)});
+ [[1180.5,104,0x2d6cdf],[1181,107.5,0xf5f5f0],[1180.2,113,0x2d6cdf],[1182,116,0xf5f5f0],[1179.6,99,0xf5f5f0]].forEach(([x,z,c])=>{const g=ped(1.6+rnd()*.15,c);g.position.set(x,.15,z);g.rotation.y=-PI/2+rnd()*.8;scene.add(g)})}
 {const m=plate('國立花蓮高級中學',3.2);m.position.set(SCH.x0+3.4,3.6,110);m.rotation.y=PI/2;scene.add(m);part(scene,lam(0x9a8f80),[SCH.x0+3.6,3.6,110],[.3,.5,14])}
 // 號誌：每個路口四個方向；南北向一組燈、東西向一組燈
 const SPH=new THREE.SphereGeometry(.24,12,8),HS=[];
@@ -579,9 +586,9 @@ const SCN=[
   m.ctl=meet(OX-6,-1,6,16,18,J(-.6,.4));S.haz=m;S.m=m},
  haz:S=>Math.hypot(S.m.x-OX+6,S.m.z+1)<45,done:p=>p.x<OX-40&&Math.abs(p.z)<5},
 {id:'hl_right',hl:1,name:'民權路口右轉車',tag:'花中附近・民權路 × 民權八街',
- brief:'上學時間，你在民權路往北的外側車道，要直行通過民權八街路口。內側車道有一輛接送學生的轎車，準備在路口右轉，方向燈可能很晚才打。',
- goal:'直行通過民權八街路口，往北騎出 40 公尺。',start:[OX+176,95,0,8],
- tips:['路口前不要和汽車並排，尤其是它的右前方，那是駕駛看不到的死角。','看到內側車道的車減速、車頭偏向右邊，就要準備它會右轉切過你的車道。','寧可放慢讓它先轉，也不要搶在它前面通過。'],
+ brief:'上學時間，你從花中校門前出發，在民權路往北的外側車道，要直行通過民權八街路口。內側車道有一輛接送學生的轎車，準備在路口右轉，方向燈可能很晚才打。',
+ goal:'直行通過民權八街路口，往北騎出 40 公尺。',start:[OX+176,140,0,8],
+ tips:['經過校門口的行人穿越道要減速，學生可能突然穿越。','路口前不要和汽車並排，尤其是它的右前方，那是駕駛看不到的死角。','看到內側車道的車減速、車頭偏向右邊，就要準備它會右轉切過你的車道。','寧可放慢讓它先轉，也不要搶在它前面通過。'],
  setup(S){hsAt(OX+170,0).set('g');
   const pts=[[OX+172,170],[OX+172,14],...arc(OX+183.5,14,11.5,PI,1.5*PI,20).slice(1),[OX+330,2.5]];
   const c=actor({mesh:car(RP([0xf2f2f2,0x7f8c8d,0x2d3e50])),path:mkPath(pts),s:J(40,50),v:10,vt:10,acc:2.5,dec:5,label:'右轉的接送車'});
